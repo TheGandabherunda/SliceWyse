@@ -1,88 +1,139 @@
-# SliceWyse — Decentralized Split Expense Application
+# SliceWyse
 
-> **SliceWyse** is a minimal, production-quality, private, offline-first, Nostr-native expense-sharing application. It brings the intuitive UX of traditional split-expense apps like Splitwise to a completely serverless, open-source, decentralized architecture.
+**Split bills with friends. Nobody in the middle.**
 
----
+SliceWyse keeps track of who owes whom, like Splitwise, but there's no company server. Your phones sync with each other over [Nostr](https://nostr.com), an open network, and every group is end-to-end encrypted before anything leaves your phone. It's free and has no ads, accounts or tracking.
 
-## 🌟 Key Features
+**Try it:** https://gandabherunda.dpdns.org/SliceWyse/
 
-- **Invisible Decentralization**: Powered by Nostr, but designed so users never need to understand relays, cryptographic event schemas, or protocol mechanics.
-- **Offline-First Storage**: Performs 100% of operations (reads, group management, expense entries, debt math) locally in browser IndexedDB via Dexie.js.
-- **NIP-44 End-to-End Encryption**: All financial payloads (titles, amounts, participant lists) are encrypted before relay broadcasting.
-- **Zero Backend Infrastructure**: Completely free to host on static web hosts like GitHub Pages. No cloud databases, APIs, analytics, or paid services.
-- **Greedy Debt Simplification**: Algorithmic min-flow graph solver to settle all group debts with the minimal number of direct peer transfers.
-- **WCAG 2.1 AA Compliant**: Built with accessible contrast ratios, dynamic dark mode, screen reader support, and full keyboard navigation.
+> **Status: test version (0.9).** It works end to end and is ready for real use with friends, but expect rough edges. See [Known limitations](#known-limitations).
 
 ---
 
-## 🛠️ Technology Stack & Dependencies
+## Install it on your phone
 
-All dependencies are permissively licensed open-source software:
+SliceWyse is a web app you install from the browser (a PWA). There's no app store, and once installed it works offline.
 
-- **Core Framework**: [Svelte 5](https://svelte.dev/) (MIT)
-- **Language**: [TypeScript](https://www.typescriptlang.org/) (Apache-2.0)
-- **Build Tool & Dev Server**: [Vite](https://vitejs.dev/) (MIT)
-- **IndexedDB ORM**: [Dexie.js](https://dexie.org/) (Apache-2.0)
-- **Nostr Protocol Tools**: [@nostr/tools](https://github.com/nbd-wtf/nostr-tools) (MIT)
-- **UI Icon Set**: [@lucide/svelte](https://lucide.dev/) (ISC)
-- **Testing**: [Vitest](https://vitest.dev/) (MIT), [fast-check](https://fast-check.dev/) (MIT), [Playwright](https://playwright.dev/) (Apache-2.0)
+- **Android (Chrome):** open the link, tap **⋮** → **Add to Home screen** (or **Install app**).
+- **iPhone (Safari):** open the link, tap **Share** → **Add to Home Screen**.
+- **Desktop (Chrome / Edge):** click the install icon in the address bar.
+
+It updates itself: the next time you open it after a new version is published, you get the new one.
+
+## What you can do
+
+- **Groups:** create a group for a trip, a flat or a dinner, and invite people with a link or QR code. They can join even if you're offline.
+- **Add expenses:** use the keypad, pick who paid (one person or several) and the date, and split it **equally**, by **exact amounts**, **percentages**, **shares**, or **adjust** someone's part up or down.
+- **Any currency:** balances are kept per currency and never mixed.
+- **See who owes whom:** each group shows your balance and a Balances view (total spent, each person's share and what they paid).
+- **Settle up:** record a full or part payment. **Pay with UPI** opens your UPI app for rupee balances; otherwise use the payment link a friend has shared.
+- **Friends and activity:** see what you owe each friend across all groups and settle it in one go. The Activity tab shows what changed, day by day.
+- **Your account, your way:** start in ten seconds with no email or phone number, or sign in with your own Nostr key, a browser extension (NIP-07) or a remote signer like Amber or nsec.app (NIP-46).
+- **Backups:** make a password-protected backup to move to a new phone, then rejoin your groups.
+- **Looks:** terracotta or teal, light or dark, or match your phone.
+
+## How it works
+
+```
+ your phone ──┐                                      ┌── friend's phone
+  (encrypts)  ├──▶  public Nostr relays (nos.lol, …) ──▶┤  (decrypts)
+              │      only see scrambled messages      │
+ other phone ─┘                                      └── other phone
+```
+
+- **No server of our own.** The app is static files on GitHub Pages. Everything you do runs on your phone and is stored there (IndexedDB).
+- **Relays only pass messages along.** Phones exchange messages through public Nostr relays run by other people. By default these are `wss://nos.lol`, `wss://relay.primal.net` and `wss://offchain.pub`.
+- **Groups are encrypted with MLS** (Messaging Layer Security), via the [Marmot](https://github.com/marmot-protocol/marmot) protocol for Nostr. Only members of a group can read its expenses, names and payment details. Relays see an anonymous key, timing and message size, but not the contents.
+- **Invites without anyone waiting online.** The invite secret lives only in the part of the link after `#`, which browsers never send to a server. The joiner publishes a request, and any member who's online can admit them; every member can admit people. The joiner only accepts a welcome that matches the request it made and the group named in the link.
+- **New phone?** Restore your backup, open a fresh invite link from someone in the group, and your old phone is swapped out for the new one in a single step.
+
+The full privacy policy is in [`public/privacy.html`](public/privacy.html) and is shown in the app: https://gandabherunda.dpdns.org/SliceWyse/privacy.html
+
+## Known limitations
+
+- **Joining can occasionally stall.** If it does, reopen the app on both phones. It usually completes in about 15 seconds.
+- **Signer apps (Amber, nsec.app)** have only been tested with a simulated signer so far. They may ask you to approve several steps while joining a group.
+- **Name changes** only show on your own phone. Others keep the name you had when you joined.
+- **Groups made with the earliest version** of the app can't be shared by invite link.
+- **First load is about 1.2 MB,** because older code is still included. It's cached after that.
+- There's no in-app way yet to leave a group or choose your own relays.
 
 ---
 
-## 🚀 Getting Started
+## For developers
 
-### Prerequisites
+### Run it locally
 
-- Node.js >= 20.0.0
-- npm >= 10.0.0
-
-### Local Development Setup
+You need Node.js 20 or newer (CI uses 20).
 
 ```bash
-# Clone the repository
 git clone https://github.com/TheGandabherunda/SliceWyse.git
 cd SliceWyse
-
-# Install dependencies
 npm install
-
-# Start local development server
-npm run dev
+npm run dev          # http://localhost:5173
 ```
 
-Open `http://localhost:5173` in your browser.
+### Scripts
 
----
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Production build into `dist/` (includes the offline service worker) |
+| `npm run preview` | Serve the production build locally |
+| `npm run check` | Svelte and TypeScript type checks |
+| `npm run test` | Unit and integration tests (Vitest). They never touch the network. |
+| `npm run lint` / `npm run format` | ESLint / Prettier check |
 
-## 🧪 Testing & Verification
+Some tests talk to a real public relay. They're off by default; turn them on like this:
 
 ```bash
-# Run unit & property-based tests (1,000+ runs)
-npm run test
-
-# Run Svelte and TypeScript typechecking
-npm run check
-
-# Run Prettier code formatting check
-npm run format
-
-# Run Playwright E2E browser tests
-npx playwright test
+RUN_RELAY_TESTS=1 RELAYS=wss://nos.lol npx vitest run tests/integration/v2-invite-real-relay.test.ts
 ```
 
+### Handy URL flags
+
+| Flag | Effect |
+|---|---|
+| `?demo` | Loads sample groups (dev server only, never in the published build) |
+| `?theme=dark` / `?theme=light` | Forces a colour scheme (dev server only) |
+| `?palette=teal` / `?palette=terracotta` | Forces an accent colour (dev server only) |
+| `?relay=ws://localhost:7777` | Uses this relay instead of the defaults, for testing against a local relay (dev server only) |
+| `?open=add` / `?open=settle` | Opens the Add expense or Settle up screen straight away (dev server only) |
+
+### Project layout
+
+```
+src/
+  main.ts            app entry
+  v2/                current app
+    ui/              screens (Welcome, Home, Group, Add expense, Settle up, Friends, Activity, You) and components
+    sync/            Marmot/MLS group sync, relay pool, invites, routing of writes
+    theme/           design tokens (colours, type, spacing), light and dark
+    signin.ts        local key, NIP-07 extension, NIP-46 remote signer
+    profile.ts       name, UPI ID / payment link, backups
+  domain/, infrastructure/, …   the earlier design (still used by groups created before Marmot)
+public/              icons, privacy.html
+tests/               unit, integration, property and end-to-end tests
+```
+
+The older documents in this repository ([ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [DATA_MODEL.md](DATA_MODEL.md), [NOSTR.md](NOSTR.md), [DECISIONS.md](DECISIONS.md)) describe the **first** design, which used a shared NIP-44 group key. New groups use Marmot/MLS as described above; those documents will be updated.
+
+### Publishing
+
+Every push to `main` runs GitHub Actions: type checks, tests, then a build that's published to GitHub Pages at https://gandabherunda.dpdns.org/SliceWyse/. There's nothing else to host.
+
+### Built with
+
+[Svelte 5](https://svelte.dev) · [TypeScript](https://www.typescriptlang.org) · [Vite](https://vite.dev) with [vite-plugin-pwa](https://vite-pwa-org.netlify.app) · [marmot-ts](https://github.com/marmot-protocol/marmot-ts) (MLS over Nostr) · [nostr-tools](https://github.com/nbd-wtf/nostr-tools) · [applesauce](https://github.com/hzrd149/applesauce) · [Dexie](https://dexie.org) (IndexedDB) · [Zod](https://zod.dev) · [Lucide](https://lucide.dev) icons · [Fraunces](https://fonts.google.com/specimen/Fraunces) and [Inter](https://rsms.me/inter/) fonts (SIL Open Font License, bundled locally) · tested with [Vitest](https://vitest.dev) and [Playwright](https://playwright.dev)
+
+## Contributing
+
+Bug reports and ideas are welcome: [open an issue](https://github.com/TheGandabherunda/SliceWyse/issues). For code, see [CONTRIBUTING.md](CONTRIBUTING.md), and please run `npm run check` and `npm run test` before sending a pull request.
+
+## License
+
+A licence file hasn't been added yet. Until one is, the code is public to read, but it isn't formally licensed for reuse.
+
 ---
 
-## 📄 Documentation Index
-
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Clean Architecture layers & component boundaries.
-- [SECURITY.md](./SECURITY.md) — Threat model, NIP-44 cryptographic isolation & CSP policy.
-- [DATA_MODEL.md](./DATA_MODEL.md) — Aggregates, value objects, and debt math invariants.
-- [NOSTR.md](./NOSTR.md) — NIP specifications, custom event kinds, and relay sync engine.
-- [DECISIONS.md](./DECISIONS.md) — Architecture Decision Records (ADRs).
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — Guidelines for open-source contributions.
-
----
-
-## 📜 License
-
-SliceWyse is open-source software licensed under the [MIT License](./LICENSE).
+Made with ♥ by [TheGandabherunda](https://gandabherunda.dpdns.org)
