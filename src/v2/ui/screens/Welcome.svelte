@@ -55,6 +55,28 @@
     carousel.scrollTo({ left: i * carousel.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
   }
 
+  // Auto-advance: next slide every few seconds, wrapping to the first. Any touch, swipe, wheel or
+  // dot tap pauses it for a while so it never fights the user. Off for reduced-motion users and
+  // while the app is in the background.
+  const AUTO_MS = 4500;
+  const PAUSE_AFTER_TOUCH_MS = 12000;
+  let pausedUntil = 0;
+  let holding = false;
+
+  function userInteracted() {
+    pausedUntil = Date.now() + PAUSE_AFTER_TOUCH_MS;
+  }
+
+  $effect(() => {
+    if (!carousel) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      if (holding || document.hidden || Date.now() < pausedUntil) return;
+      showSlide((slide + 1) % SLIDE_COUNT);
+    }, AUTO_MS);
+    return () => window.clearInterval(timer);
+  });
+
   function go(next: Stage) {
     problem = '';
     nameProblem = '';
@@ -135,6 +157,12 @@
         class="carousel"
         bind:this={carousel}
         onscroll={onCarouselScroll}
+        onpointerdown={() => { holding = true; userInteracted(); }}
+        onpointerup={() => { holding = false; userInteracted(); }}
+        onpointercancel={() => { holding = false; userInteracted(); }}
+        ontouchstart={() => { holding = true; userInteracted(); }}
+        ontouchend={() => { holding = false; userInteracted(); }}
+        onwheel={userInteracted}
         role="region"
         aria-roledescription="carousel"
         aria-label="What SliceWyse is"
@@ -228,7 +256,7 @@
             type="button"
             aria-label="Slide {i + 1} of {SLIDE_COUNT}"
             aria-current={slide === i ? 'true' : undefined}
-            onclick={() => showSlide(i)}
+            onclick={() => { userInteracted(); showSlide(i); }}
           ><span class="pip" class:on={slide === i}></span></button>
         {/each}
       </div>
