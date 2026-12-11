@@ -10,7 +10,10 @@
   import NewGroupSheet from './components/NewGroupSheet.svelte';
   import Join from './screens/Join.svelte';
   import You from './screens/You.svelte';
-  import { loadGroup, loadGroupSummaries, type GroupData } from './data';
+  import Activity from './screens/Activity.svelte';
+  import Friends from './screens/Friends.svelte';
+  import { activitySeenAt, loadAllGroups, loadGroup, loadGroupSummaries, markActivitySeen, type GroupData } from './data';
+  import { buildActivity, unreadCount } from './activity';
   import { onSyncChange, startSync } from '../sync/syncRuntime';
   import type { Tab } from './viewModel';
 
@@ -70,6 +73,24 @@
     refreshKey++;
     refreshGroup();
   }
+
+  // Activity: what counts as "new" is fixed while the tab is open, so new items stay marked
+  // until you leave it; the dot on the tab shows when someone else added something since.
+  // svelte-ignore state_referenced_locally
+  let seenAt = $state(activitySeenAt(me));
+  let activityDot = $state(false);
+
+  async function checkUnread() {
+    if (tab === 'activity') return;
+    const items = buildActivity(await loadAllGroups(), me);
+    activityDot = unreadCount(items, me, activitySeenAt(me)) > 0;
+  }
+
+  $effect(() => {
+    void refreshKey;
+    void tab;
+    checkUnread();
+  });
 
   // Encrypted sync: start once, and refresh the screens whenever a round brings something new.
   $effect(() => {
@@ -151,21 +172,29 @@
   }
 
   function navigate(next: Tab) {
+    if (tab === 'activity' && next !== 'activity') markActivitySeen(me);
+    if (next === 'activity' && tab !== 'activity') {
+      seenAt = activitySeenAt(me);
+      activityDot = false;
+    }
     tab = next;
     if (next === 'home') go({ name: 'home' });
+  }
+
+  function openFromTab(groupId: string) {
+    if (tab === 'activity') markActivitySeen(me);
+    tab = 'home';
+    go({ name: 'group', id: groupId });
   }
 </script>
 
 <div class="v2-app">
   {#if tab === 'you'}
     <You {me} {myName} onNameChanged={(n) => (myName = n)} />
-  {:else if tab !== 'home'}
-    <main class="v2-page">
-      <header class="v2-pagehead">
-        <h1 class="display v2-page-title">{tab === 'friends' ? 'Friends' : 'Activity'}</h1>
-      </header>
-      <div class="v2-empty"><p>This screen is being rebuilt next.</p></div>
-    </main>
+  {:else if tab === 'activity'}
+    <Activity {me} {refreshKey} {seenAt} onOpenGroup={openFromTab} />
+  {:else if tab === 'friends'}
+    <Friends {me} {refreshKey} onOpenGroup={openFromTab} onInvite={() => (createOpen = true)} />
   {:else if route.name === 'home'}
     <Home
       {me}
@@ -207,6 +236,7 @@
 
   <Dock
     active={tab}
+    {activityDot}
     onNavigate={navigate}
     onAdd={() => needGroup('add')}
     addLabel={groupData && route.name !== 'home' ? `Add expense to ${groupData.group.name}` : 'Add expense'}

@@ -51,6 +51,31 @@ export async function loadGroup(groupId: string): Promise<GroupData | null> {
   return { group, expenses, settlements };
 }
 
+/** Every group on this device with its records, for the Activity and Friends tabs. */
+export async function loadAllGroups(): Promise<GroupData[]> {
+  const groups = await groupRepo.getAllGroups();
+  return Promise.all(
+    groups.map(async (group) => {
+      const [expenses, settlements] = await Promise.all([
+        expenseRepo.getExpensesByGroupId(group.id),
+        settlementRepo.getSettlementsByGroupId(group.id),
+      ]);
+      return { group, expenses, settlements };
+    }),
+  );
+}
+
+const SEEN_KEY = (me: string) => `slicewyse.activitySeen.${me}`;
+
+/** When the Activity tab was last opened on this device (0 if never). */
+export function activitySeenAt(me: string): number {
+  return Number(localStorage.getItem(SEEN_KEY(me)) ?? 0) || 0;
+}
+
+export function markActivitySeen(me: string, at: number = Date.now()): void {
+  localStorage.setItem(SEEN_KEY(me), String(at));
+}
+
 /** Display name for a pubkey within a group; "You" for the current user. */
 export function nameIn(group: Group, pubkey: string, me: string): string {
   if (pubkey === me) return 'You';
