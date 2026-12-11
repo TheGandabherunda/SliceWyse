@@ -36,6 +36,22 @@ describe('Reopening an expense in the form', () => {
     expect(v.split.included).toEqual([A, B]);
   });
 
+  it('an even split saved as exact amounts reopens as equal, so a new total re-divides it', () => {
+    const v = formFromExpense(
+      {
+        title: 'Taxi',
+        amount: money(1000),
+        paidBy: [{ pubkey: A, amount: money(1000) }],
+        splits: [{ pubkey: A, amount: money(334) }, { pubkey: B, amount: money(333) }, { pubkey: C, amount: money(333) }],
+        splitType: 'EXACT',
+        date: Date.now(),
+      },
+      [A, B, C],
+    );
+    expect(v.split.mode).toBe('EQUAL');
+    expect(v.split.included).toEqual([A, B, C]);
+  });
+
   it('other splits reopen as the exact amounts, and several payers keep their amounts', () => {
     const v = formFromExpense(
       {

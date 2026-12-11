@@ -162,7 +162,11 @@ interface StoredExpense {
 export function formFromExpense(expense: StoredExpense, people: readonly string[]): ExpenseFormValues {
   const split = newSplitForm(people);
   const owed = expense.splits.filter((s) => s.amount.amountCents > 0);
-  if (expense.splitType === 'EQUAL') {
+  const cents = owed.map((s) => s.amount.amountCents);
+  // Shares within a paisa of each other were an even split, whatever it was saved as; reopen
+  // it as one so changing the total just re-divides it.
+  const even = owed.length > 0 && Math.max(...cents) - Math.min(...cents) <= 1;
+  if (expense.splitType === 'EQUAL' || even) {
     split.included = people.filter((p) => owed.some((s) => s.pubkey === p));
   } else {
     split.mode = 'EXACT';
