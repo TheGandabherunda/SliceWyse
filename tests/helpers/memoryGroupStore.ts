@@ -1,0 +1,100 @@
+/**
+ * Per-device SliceWyse records kept in memory, so several simulated phones can run in one
+ * test process (the app's own database is one shared browser database per process).
+ * Follows the same rules as src/v2/sync/applyGroupEvent.ts for what is accepted.
+ */
+import type { GroupStore } from '../../src/v2/sync/MarmotSync';
+import type { GroupEvent, GroupEventPayload } from '../../src/v2/sync/GroupEvents';
+
+type Group = Omit<GroupEventPayload<'GROUP_CREATED'>, 'type'>;
+type Expense = GroupEventPayload<'EXPENSE_CREATED'> & { isDeleted: boolean };
+type Settlement = GroupEventPayload<'SETTLEMENT_CREATED'> & { isDeleted: boolean };
+
+export class MemoryGroupStore implements GroupStore {
+  groups = new Map<string, Group>();
+  expenses = new Map<string, Expense>();
+  settlements = new Map<string, Settlement>();
+  private seen = new Set<string>();
+
+  private isMember(groupId: string, pubkey: string) {
+    return !!this.groups.get(groupId)?.members.some((m) => m.pubkey === pubkey);
+  }
+
+  /** Returns 'wait' when the event depends on something not here yet. */
+  private applyOne(e: GroupEvent, groupId: string): 'ok' | 'wait' | 'drop' {
+    if (this.seen.has(e.id)) return 'drop';
+    if ((e.payload as { groupId?: string }).groupId !== groupId) return 'drop';
+    switch (e.type) {
+      case 'GROUP_CREATED': {
+        if (!this.groups.has(groupId)) {
+          const { type: _t, ...g } = e.payload;
+          this.groups.set(groupId, g);
+        }
+        break;
+      }
+      case 'GROUP_SNAPSHOT': {
+        const p = e.payload;
+        const g = this.groups.get(groupId);
+        if (!g) this.groups.set(groupId, structuredClone(p.group));
+        else for (const m of p.group.members) if (!g.members.some((x) => x.pubkey === m.pubkey)) g.members.push(m);
+        for (const x of p.expenses) if (!this.expenses.has(x.id)) this.expenses.set(x.id, { ...x, isDeleted: x.isDeleted ?? false });
+        for (const s of p.settlements) if (!this.settlements.has(s.id)) this.settlements.set(s.id, { ...s, isDeleted: s.isDeleted ?? false });
+        break;
+      }
+      case 'MEMBERSHIP_ADDED': {
+        const g = this.groups.get(groupId);
+        if (!g) return 'wait';
+        if (!g.members.some((m) => m.pubkey === e.payload.member.pubkey)) g.members.push(e.payload.member);
+        break;
+      }
+      case 'EXPENSE_CREATED': {
+        if (!this.isMember(groupId, e.author)) return 'wait';
+        if (!this.expenses.has(e.payload.id)) this.expenses.set(e.payload.id, { ...e.payload, isDeleted: false });
+        break;
+      }
+      case 'SETTLEMENT_CREATED': {
+        if (!this.isMember(groupId, e.author)) return 'wait';
+        if (!this.settlements.has(e.payload.id)) this.settlements.set(e.payload.id, { ...e.payload, isDeleted: false });
+        break;
+      }
+      default:
+        break;
+    }
+    this.seen.add(e.id);
+    return 'ok';
+  }
+
+  async apply(events: GroupEvent[], groupId: string): Promise<GroupEvent[]> {
+    let pending = [...events].sort((a, b) => a.createdAt - b.createdAt);
+    for (;;) {
+      const next: GroupEvent[] = [];
+      let progress = false;
+      for (const e of pending) {
+        const r = this.applyOne(e, groupId);
+        if (r === 'wait') next.push(e);
+        else progress = true;
+      }
+      pending = next;
+      if (!progress || pending.length === 0) return pending;
+    }
+  }
+
+  async snapshot(groupId: string) {
+    const group = this.groups.get(groupId);
+    if (!group) return null;
+    return {
+      groupId,
+      group: structuredClone(group),
+      expenses: [...this.expenses.values()].filter((x) => x.groupId === groupId).map(({ isDeleted: _d, ...x }) => x),
+      settlements: [...this.settlements.values()].filter((s) => s.groupId === groupId),
+    };
+  }
+
+  async memberPubkeys(groupId: string) {
+    return this.groups.get(groupId)?.members.map((m) => m.pubkey) ?? [];
+  }
+
+  expenseTitles(groupId: string): string[] {
+    return [...this.expenses.values()].filter((x) => x.groupId === groupId && !x.isDeleted).map((x) => x.title).sort();
+  }
+}

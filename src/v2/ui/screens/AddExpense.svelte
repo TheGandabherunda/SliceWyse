@@ -1,7 +1,7 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
   import SplitSheet from '../components/SplitSheet.svelte';
-  import { AddExpenseUseCase } from '../../../application/use-cases/AddExpenseUseCase';
+  import { addExpense } from '../../sync/writes';
   import { calculateSplit, checkPayers } from '../../../domain/services/SplitCalculator';
   import type { GroupData } from '../data';
   import { nameIn } from '../data';
@@ -123,7 +123,7 @@
     saving = true;
     saveError = '';
     try {
-      await new AddExpenseUseCase().execute({
+      await addExpense({
         groupId: data.group.id,
         title: title.trim(),
         amountCents: totalCents,

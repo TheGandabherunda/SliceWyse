@@ -53,6 +53,8 @@ export interface SettlementRecord {
   currency: string;
   date: number;
   parentEventIdsJson: string;
+  /** Absent on records written before deletes were stored; treat as false. */
+  isDeleted?: boolean;
   createdBy: string;
   syncStatus: 'QUEUED' | 'PUBLISHING' | 'ACCEPTED_BY_ONE_RELAY' | 'REPLICATED' | 'RETRY_REQUIRED';
 }

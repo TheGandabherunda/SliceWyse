@@ -1,0 +1,215 @@
+/**
+ * Applies a decrypted SliceWyse group event to the local database (groups, members,
+ * expenses, settlements), reusing the existing pure reducers.
+ *
+ * Safe to call more than once with the same event: applied event ids are remembered.
+ * Rules that protect the group's records:
+ * - an event must name the group it arrived in (no writing into other groups);
+ * - only current members can add, edit or delete expenses and settlements; any member may
+ *   correct a shared bill, as in Splitwise;
+ * - an existing expense or settlement is never re-created over its id;
+ * - a later GROUP_CREATED cannot rewrite the group.
+ * Marmot has already checked that the sender is in the encrypted group before this runs.
+ */
+import { db } from '../../infrastructure/db/SliceWyseDatabase';
+import { DexieGroupRepository } from '../../infrastructure/repositories/DexieGroupRepository';
+import { DexieExpenseRepository } from '../../infrastructure/repositories/DexieExpenseRepository';
+import { DexieSettlementRepository } from '../../infrastructure/repositories/DexieSettlementRepository';
+import { EventReducer } from '../../domain/services/EventReducer';
+import { Group } from '../../domain/entities/Group';
+import { Expense } from '../../domain/entities/Expense';
+import type { GroupEvent } from './GroupEvents';
+
+const groups = new DexieGroupRepository();
+const expenses = new DexieExpenseRepository();
+const settlements = new DexieSettlementRepository();
+
+/**
+ * - applied: the database changed
+ * - duplicate: already applied (or nothing new), safe to drop
+ * - waiting: arrived before something it depends on (the group, the expense, the author's
+ *   membership); keep it and try again after other events apply
+ * - rejected: never valid here (wrong group); drop it
+ */
+export type ApplyResult = 'applied' | 'duplicate' | 'waiting' | 'rejected';
+
+async function alreadyApplied(eventId: string): Promise<boolean> {
+  return (await db.events.get(eventId)) !== undefined;
+}
+
+async function remember(event: GroupEvent, groupId: string): Promise<void> {
+  await db.events.put({
+    id: event.id,
+    kind: 31500,
+    pubkey: event.author,
+    createdAt: event.createdAt,
+    groupId,
+    parentEventIdsJson: '[]',
+    rawEvent: JSON.stringify({ type: event.type, payload: event.payload }),
+  });
+}
+
+function isMember(group: Group | null, pubkey: string): boolean {
+  return !!group?.members.some((m) => m.pubkey.value === pubkey);
+}
+
+/**
+ * @param groupId the SliceWyse group id this Marmot group carries. Events for any other
+ *   group id are ignored.
+ */
+export async function applyGroupEvent(event: GroupEvent, groupId: string): Promise<ApplyResult> {
+  if (await alreadyApplied(event.id)) return 'duplicate';
+  if ((event.payload as { groupId?: string }).groupId !== groupId) return 'rejected';
+
+  const current = await groups.getGroupById(groupId);
+  let changed = true;
+
+  switch (event.type) {
+    case 'GROUP_CREATED': {
+      // Only the first GROUP_CREATED counts; later ones can't rewrite the group.
+      if (current) changed = false;
+      else await groups.saveGroup(EventReducer.reduceGroup(event.payload));
+      break;
+    }
+    case 'GROUP_SNAPSHOT': {
+      const p = event.payload as GroupEvent<'GROUP_SNAPSHOT'>['payload'];
+      if (!current) await groups.saveGroup(EventReducer.reduceGroup({ ...p.group, type: 'GROUP_CREATED' }));
+      else {
+        let merged = current;
+        for (const m of p.group.members) {
+          if (!isMember(merged, m.pubkey)) {
+            merged = EventReducer.reduceMembershipAdd(merged, { type: 'MEMBERSHIP_ADDED', groupId, member: m, parentEventIds: [] });
+          }
+        }
+        await groups.saveGroup(merged);
+      }
+      for (const e of p.expenses) {
+        if (await expenses.getExpenseById(e.id)) continue;
+        const expense = EventReducer.reduceExpense(e);
+        await expenses.saveExpense(e.isDeleted ? EventReducer.reduceExpenseDelete(expense, e) : expense);
+      }
+      for (const s of p.settlements) {
+        if (!(await settlements.getSettlementById(s.id))) {
+          const settlement = EventReducer.reduceSettlement(s);
+          await settlements.saveSettlement(s.isDeleted ? EventReducer.reduceSettlementDelete(settlement, s) : settlement);
+        }
+      }
+      break;
+    }
+    case 'INVITE_CREATED': {
+      // Handled by the sync service (it keeps the invite to recognise join requests).
+      changed = false;
+      break;
+    }
+    case 'GROUP_UPDATED': {
+      if (!current) return 'waiting';
+      await groups.saveGroup(EventReducer.reduceGroupUpdate(current, event.payload));
+      break;
+    }
+    case 'MEMBERSHIP_ADDED': {
+      if (!current) return 'waiting';
+      await groups.saveGroup(EventReducer.reduceMembershipAdd(current, event.payload));
+      break;
+    }
+    case 'MEMBERSHIP_REMOVED': {
+      if (!current) return 'waiting';
+      await groups.saveGroup(EventReducer.reduceMembershipRemove(current, event.payload));
+      break;
+    }
+    case 'EXPENSE_CREATED': {
+      const p = event.payload as GroupEvent<'EXPENSE_CREATED'>['payload'];
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      if (await expenses.getExpenseById(p.id)) {
+        changed = false;
+        break;
+      }
+      await expenses.saveExpense(EventReducer.reduceExpense({ ...p, createdBy: event.author }));
+      break;
+    }
+    case 'EXPENSE_UPDATED':
+    case 'EXPENSE_DELETED': {
+      const p = event.payload as { id: string };
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      const existing = await expenses.getExpenseById(p.id);
+      if (!existing) return 'waiting';
+      if (existing.groupId !== groupId) return 'rejected';
+      if (event.type === 'EXPENSE_DELETED') {
+        await expenses.saveExpense(EventReducer.reduceExpenseDelete(existing, event.payload));
+        break;
+      }
+      // The shared reducer forgets the date and a prior delete; keep both.
+      const updated = EventReducer.reduceExpenseUpdate(existing, event.payload);
+      await expenses.saveExpense(
+        new Expense({
+          id: updated.id,
+          groupId: updated.groupId,
+          title: updated.title,
+          amount: updated.amount,
+          paidBy: [...updated.paidBy],
+          splits: [...updated.splits],
+          splitType: updated.splitType,
+          date: existing.date,
+          version: updated.version,
+          previousVersionId: updated.previousVersionId,
+          isDeleted: existing.isDeleted,
+          createdBy: updated.createdBy,
+        }),
+      );
+      break;
+    }
+    case 'SETTLEMENT_CREATED': {
+      const p = event.payload as GroupEvent<'SETTLEMENT_CREATED'>['payload'];
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      if (await settlements.getSettlementById(p.id)) {
+        changed = false;
+        break;
+      }
+      await settlements.saveSettlement(EventReducer.reduceSettlement({ ...p, createdBy: event.author }));
+      break;
+    }
+    case 'SETTLEMENT_DELETED': {
+      const p = event.payload as { id: string };
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      const existing = await settlements.getSettlementById(p.id);
+      if (!existing) return 'waiting';
+      if (existing.groupId !== groupId) return 'rejected';
+      await settlements.saveSettlement(EventReducer.reduceSettlementDelete(existing, event.payload));
+      break;
+    }
+  }
+
+  await remember(event, groupId);
+  return changed ? 'applied' : 'duplicate';
+}
+
+export interface ApplyBatchResult {
+  applied: number;
+  /** Still missing something; keep these and pass them in again with the next batch. */
+  waiting: GroupEvent[];
+  rejected: number;
+}
+
+/**
+ * Applies events in whatever order they arrived. Anything that came too early is retried
+ * after the others, as many rounds as keep making progress.
+ */
+export async function applyGroupEvents(events: readonly GroupEvent[], groupId: string): Promise<ApplyBatchResult> {
+  let pending = [...events].sort((a, b) => a.createdAt - b.createdAt);
+  let applied = 0;
+  let rejected = 0;
+  for (;;) {
+    const next: GroupEvent[] = [];
+    let progress = false;
+    for (const event of pending) {
+      const r = await applyGroupEvent(event, groupId);
+      if (r === 'waiting') next.push(event);
+      else {
+        progress = true;
+        if (r === 'applied') applied++;
+        if (r === 'rejected') rejected++;
+      }
+    }
+    pending = next;
+    if (!progress || pending.length === 0) return { applied, waiting: pending, rejected };
+  }
+}

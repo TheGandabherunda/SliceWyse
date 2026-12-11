@@ -13,7 +13,8 @@
 
   function checkHashRoute() {
     const hash = window.location.hash;
-    if (hash.startsWith('#/join')) {
+    // New invite links (#/join/<code>) open the new Join screen; only old ?groupId= links come here.
+    if (hash.startsWith('#/join?')) {
       const queryStr = hash.split('?')[1];
       if (queryStr) {
         const params = new URLSearchParams(queryStr);

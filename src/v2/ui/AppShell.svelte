@@ -6,9 +6,11 @@
   import Stats from './screens/Stats.svelte';
   import AddExpense from './screens/AddExpense.svelte';
   import SettleUp from './screens/SettleUp.svelte';
-  import InviteMemberModal from '../../ui/components/InviteMemberModal.svelte';
-  import CreateGroupModal from '../../ui/components/CreateGroupModal.svelte';
+  import InviteSheet from './components/InviteSheet.svelte';
+  import NewGroupSheet from './components/NewGroupSheet.svelte';
+  import Join from './screens/Join.svelte';
   import { loadGroup, loadGroupSummaries, type GroupData } from './data';
+  import { onSyncChange, startSync } from '../sync/syncRuntime';
   import type { Tab } from './viewModel';
 
   interface Props {
@@ -28,7 +30,9 @@
   let groupData = $state<GroupData | null>(null);
   let groupMissing = $state(false);
 
-  // Dialogs (existing v1 dialogs until their redesign lands)
+  /** An invite link that was opened (#/join/…), shown as the Join screen. */
+  let joinLink = $state<string | null>(location.hash.startsWith('#/join/') ? location.href : null);
+
   let addOpen = $state(false);
   let settleOpen = $state(false);
   let inviteOpen = $state(false);
@@ -64,6 +68,14 @@
     refreshGroup();
   }
 
+  // Encrypted sync: start once, and refresh the screens whenever a round brings something new.
+  $effect(() => {
+    void startSync();
+    return onSyncChange((_status, last) => {
+      if (last && (last.changedGroups.length || last.joined.length || last.admitted.length)) afterChange();
+    });
+  });
+
   /** Screens live in the address (#/g/<id>, #/g/<id>/stats) so the phone's back button works. */
   function routeFromHash(hash: string): Route {
     const m = /^#\/g\/([^/?]+)(\/stats)?$/.exec(hash);
@@ -89,7 +101,10 @@
 
   $effect(() => {
     const sync = () => {
-      if (location.hash.startsWith('#/join')) return;
+      if (location.hash.startsWith('#/join/')) {
+        joinLink = location.href;
+        return;
+      }
       route = routeFromHash(location.hash);
       tab = 'home';
     };
@@ -227,9 +242,34 @@
         }}
       />
     {/if}
-    <InviteMemberModal isOpen={inviteOpen} groupId={groupData.group.id} onClose={() => (inviteOpen = false)} />
+    {#if inviteOpen}
+      <InviteSheet groupId={groupData.group.id} groupName={groupData.group.name} onClose={() => (inviteOpen = false)} />
+    {/if}
   {/if}
-  <CreateGroupModal isOpen={createOpen} onClose={() => (createOpen = false)} onCreated={afterChange} />
+  {#if createOpen}
+    <NewGroupSheet
+      onClose={() => (createOpen = false)}
+      onCreated={(id) => {
+        createOpen = false;
+        afterChange();
+        go({ name: 'group', id });
+      }}
+    />
+  {/if}
+  {#if joinLink}
+    <Join
+      link={joinLink}
+      onJoined={(id) => {
+        joinLink = null;
+        afterChange();
+        go({ name: 'group', id });
+      }}
+      onCancel={() => {
+        joinLink = null;
+        go({ name: 'home' });
+      }}
+    />
+  {/if}
 </div>
 
 <style>

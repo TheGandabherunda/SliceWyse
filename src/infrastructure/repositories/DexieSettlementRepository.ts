@@ -2,6 +2,19 @@ import { db, type SettlementRecord } from '../db/SliceWyseDatabase';
 import { Settlement } from '../../domain/entities/Settlement';
 import { Money } from '../../domain/value-objects/Money';
 
+function toSettlement(record: SettlementRecord): Settlement {
+  return new Settlement({
+    id: record.id,
+    groupId: record.groupId,
+    payer: record.payer,
+    payee: record.payee,
+    amount: new Money(record.amountCents, record.currency),
+    date: record.date,
+    isDeleted: record.isDeleted ?? false,
+    createdBy: record.createdBy,
+  });
+}
+
 export class DexieSettlementRepository {
   async saveSettlement(settlement: Settlement): Promise<void> {
     const record: SettlementRecord = {
@@ -13,6 +26,7 @@ export class DexieSettlementRepository {
       currency: settlement.amount.currency,
       date: settlement.date,
       parentEventIdsJson: JSON.stringify([]),
+      isDeleted: settlement.isDeleted,
       createdBy: settlement.createdBy,
       syncStatus: 'QUEUED',
     };
@@ -22,33 +36,11 @@ export class DexieSettlementRepository {
 
   async getSettlementsByGroupId(groupId: string): Promise<Settlement[]> {
     const records = await db.settlements.where({ groupId }).toArray();
-
-    return records.map(
-      (record) =>
-        new Settlement({
-          id: record.id,
-          groupId: record.groupId,
-          payer: record.payer,
-          payee: record.payee,
-          amount: new Money(record.amountCents, record.currency),
-          date: record.date,
-          createdBy: record.createdBy,
-        })
-    );
+    return records.map(toSettlement);
   }
 
   async getSettlementById(id: string): Promise<Settlement | null> {
     const record = await db.settlements.get(id);
-    if (!record) return null;
-
-    return new Settlement({
-      id: record.id,
-      groupId: record.groupId,
-      payer: record.payer,
-      payee: record.payee,
-      amount: new Money(record.amountCents, record.currency),
-      date: record.date,
-      createdBy: record.createdBy,
-    });
+    return record ? toSettlement(record) : null;
   }
 }

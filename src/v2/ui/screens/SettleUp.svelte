@@ -1,6 +1,6 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
-  import { SettleUpUseCase } from '../../../application/use-cases/SettleUpUseCase';
+  import { settleUp } from '../../sync/writes';
   import { nameIn, type GroupData } from '../data';
   import { sanitizeDecimal, plainNumber, currencySymbol } from '../expenseForm';
   import { checkSettleAmount, splitTransfers } from '../settleUp';
@@ -58,7 +58,7 @@
     saving = true;
     saveError = '';
     try {
-      await new SettleUpUseCase().execute({
+      await settleUp({
         groupId: data.group.id,
         payerPubkey: selected.from,
         payeePubkey: selected.to,

@@ -46,5 +46,6 @@ export default defineConfig({
     globals: true,
     include: ['tests/**/*.{test,spec}.ts'],
     exclude: ['tests/e2e/**'],
+    setupFiles: ['tests/setup/noNetwork.ts'],
   },
 });
