@@ -236,16 +236,6 @@
           </span>
           <h2 class="display slide-title">Works offline. Free forever.</h2>
           <p class="lead">Add expenses anywhere; they sync when you’re back online. Open source, with no ads, no premium tier and no tracking.</p>
-          <footer class="v2-cap credits">
-            <p>
-              <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
-              <span aria-hidden="true">·</span>
-              <a href={PRIVACY_URL} target="_blank" rel="noopener">Privacy</a>
-              <span aria-hidden="true">·</span>
-              <span>v{APP_VERSION}</span>
-            </p>
-            <p>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
-          </footer>
         </section>
       </div>
 
@@ -274,6 +264,16 @@
         <button class="v2-pill primary go" onclick={() => go('create')}>Get started</button>
         <button class="v2-pill quiet go" onclick={() => go('options')}>I have an account or a Nostr key</button>
         <p class="v2-cap fine">Takes 10 seconds. <b>No email or phone number.</b></p>
+        <footer class="v2-cap credits">
+          <p>
+            <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
+            <span aria-hidden="true">·</span>
+            <a href={PRIVACY_URL} target="_blank" rel="noopener">Privacy</a>
+            <span aria-hidden="true">·</span>
+            <span>v{APP_VERSION}</span>
+          </p>
+          <p>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
+        </footer>
       </div>
     </main>
 
@@ -504,8 +504,8 @@
   .pv-owed { color: var(--owed); }
   .pv-owe { color: var(--owe); }
 
-  .credits { margin-top: 24px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
-  .credits p { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .credits { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--rule); text-align: center; display: flex; flex-direction: column; gap: 4px; }
+  .credits p { margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
   .credits a { color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 10px 2px; margin: -10px 0; }
   .heart { color: var(--accent); }
   .headline { font-size: 40px; line-height: 1.1; margin: 0; color: var(--ink); }
@@ -562,5 +562,7 @@
     .welcome .actions { gap: 8px; }
     .preview { padding: 12px; }
     .pv-row { padding-top: 8px; margin-top: 8px; }
+    /* The pinned credits take room on short phones: show one sample expense instead of two. */
+    .pv-row + .pv-row { display: none; }
   }
 </style>
