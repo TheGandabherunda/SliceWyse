@@ -4,139 +4,32 @@
  * relay is simulated in memory.
  */
 import { describe, it, expect } from 'vitest';
-import {
-  MarmotClient,
-  createApplicationMessageIntent,
-  deserializeApplicationData,
-  type NostrNetworkInterface,
-  type MarmotGroup,
-} from '@internet-privacy/marmot-ts';
+import { MarmotClient } from '@internet-privacy/marmot-ts';
 import { InMemoryKeyValueStore } from '@internet-privacy/marmot-ts/extra';
-import {
-  finalizeEvent,
-  generateSecretKey,
-  getEventHash,
-  getPublicKey,
-  matchFilters,
-  nip44,
-  type Event as NostrEvent,
-  type Filter,
-} from 'nostr-tools';
+import { generateSecretKey, getPublicKey } from 'nostr-tools';
 import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
-
-const RELAY = 'wss://relay.test';
-const EXPENSE_KIND = 31500;
-
-class FakeRelay {
-  events: NostrEvent[] = [];
-  private subs = new Set<{ filters: Filter[]; next: (e: NostrEvent) => void }>();
-
-  publish(event: NostrEvent) {
-    if (!this.events.some((e) => e.id === event.id)) this.events.push(event);
-    for (const sub of this.subs) {
-      if (matchFilters(sub.filters, event)) queueMicrotask(() => sub.next(event));
-    }
-  }
-
-  query(filters: Filter[]): NostrEvent[] {
-    const out: NostrEvent[] = [];
-    for (const f of filters) {
-      let hits = this.events.filter((e) => matchFilters([f], e));
-      hits.sort((a, b) => b.created_at - a.created_at);
-      if (f.limit !== undefined) hits = hits.slice(0, f.limit);
-      for (const h of hits) if (!out.includes(h)) out.push(h);
-    }
-    return out;
-  }
-
-  subscribe(filters: Filter[], next: (e: NostrEvent) => void) {
-    const sub = { filters, next };
-    this.subs.add(sub);
-    for (const e of this.query(filters.map((f) => ({ ...f, limit: undefined })))) {
-      queueMicrotask(() => next(e));
-    }
-    return () => this.subs.delete(sub);
-  }
-}
-
-function networkFor(relay: FakeRelay): NostrNetworkInterface {
-  const asArray = (f: Filter | Filter[]) => (Array.isArray(f) ? f : [f]);
-  return {
-    async publish(relays, event) {
-      relay.publish(event as NostrEvent);
-      return Object.fromEntries(relays.map((r) => [r, { from: r, ok: true }]));
-    },
-    async request(_relays, filters) {
-      return relay.query(asArray(filters as Filter | Filter[]));
-    },
-    subscription(_relays, filters) {
-      return {
-        subscribe(observer) {
-          const stop = relay.subscribe(asArray(filters as Filter | Filter[]), (e) => observer.next?.(e));
-          return { unsubscribe: () => void stop() };
-        },
-      };
-    },
-    async getUserInboxRelays() {
-      return [RELAY];
-    },
-  } as NostrNetworkInterface;
-}
-
-function signerFor(sk: Uint8Array) {
-  const pk = getPublicKey(sk);
-  const ck = (peer: string) => nip44.v2.utils.getConversationKey(sk, peer);
-  return {
-    getPublicKey: () => pk,
-    signEvent: (draft: { kind: number; tags: string[][]; content: string; created_at: number }) =>
-      finalizeEvent(draft, sk),
-    nip44: {
-      encrypt: (peer: string, plaintext: string) => nip44.v2.encrypt(plaintext, ck(peer)),
-      decrypt: (peer: string, ciphertext: string) => nip44.v2.decrypt(ciphertext, ck(peer)),
-    },
-  };
-}
+import { LocalKeySigner } from '../../src/v2/sync/LocalKeySigner';
+import {
+  FakeRelay,
+  TEST_RELAY as RELAY,
+  expenseIntent,
+  fakeNetwork,
+  groupEvents,
+  ingestExpenses,
+} from '../helpers/marmotHarness';
 
 function makeDevice(relay: FakeRelay) {
   const sk = generateSecretKey();
   const pubkey = getPublicKey(sk);
   const client = new MarmotClient({
-    signer: signerFor(sk) as never,
-    network: networkFor(relay),
+    signer: new LocalKeySigner(sk) as never,
+    network: fakeNetwork(relay),
     groupStateStore: new InMemoryKeyValueStore(),
     keyPackageStore: new InMemoryKeyValueStore(),
     ingestStateStore: new InMemoryKeyValueStore(),
     clientId: bytesToHex(randomBytes(32)),
   });
   return { pubkey, client };
-}
-
-function expenseRumor(pubkey: string, expense: Record<string, unknown>) {
-  const rumor = {
-    kind: EXPENSE_KIND,
-    pubkey,
-    created_at: Math.floor(Date.now() / 1000),
-    tags: [['t', 'expense']],
-    content: JSON.stringify(expense),
-  };
-  return { ...rumor, id: getEventHash(rumor) };
-}
-
-/** Pull this group's kind-445 events from the relay into the group and collect decrypted expenses. */
-async function receive(group: MarmotGroup, relay: FakeRelay) {
-  const received: Record<string, unknown>[] = [];
-  const onMessage = (data: Uint8Array) => {
-    const rumor = deserializeApplicationData(data);
-    if (rumor.kind === EXPENSE_KIND) received.push(JSON.parse(rumor.content));
-  };
-  group.on('applicationMessage', onMessage);
-  const h = bytesToHex(group.groupData.nostrGroupId);
-  const events = relay.query([{ kinds: [445], '#h': [h] }]).reverse();
-  for await (const _ of group.ingest(events)) {
-    /* drain dispositions */
-  }
-  group.off('applicationMessage', onMessage);
-  return received;
 }
 
 describe('Marmot spike: two devices share an encrypted group', () => {
@@ -170,15 +63,13 @@ describe('Marmot spike: two devices share an encrypted group', () => {
 
     // Alice records an expense; Bob decrypts it.
     const dinner = { id: 'exp-1', title: 'Seafood at Britto’s', amountMinor: 486000, currency: 'INR', paidBy: alice.pubkey };
-    await alice.client.groups.send(aliceGroup.id, createApplicationMessageIntent(expenseRumor(alice.pubkey, dinner)));
-    const bobSaw = await receive(bobGroup, relay);
-    expect(bobSaw).toContainEqual(dinner);
+    await alice.client.groups.send(aliceGroup.id, expenseIntent(alice.pubkey, dinner));
+    expect(await ingestExpenses(bobGroup, groupEvents(relay, bobGroup))).toContainEqual(dinner);
 
     // Bob records one back; Alice decrypts it.
     const scooters = { id: 'exp-2', title: 'Scooter rentals', amountMinor: 240000, currency: 'INR', paidBy: bob.pubkey };
-    await bob.client.groups.send(bobGroup.id, createApplicationMessageIntent(expenseRumor(bob.pubkey, scooters)));
-    const aliceSaw = await receive(aliceGroup, relay);
-    expect(aliceSaw).toContainEqual(scooters);
+    await bob.client.groups.send(bobGroup.id, expenseIntent(bob.pubkey, scooters));
+    expect(await ingestExpenses(aliceGroup, groupEvents(relay, aliceGroup))).toContainEqual(scooters);
 
     // Nothing on the relay reveals the expense in plain text.
     const raw = JSON.stringify(relay.events);
