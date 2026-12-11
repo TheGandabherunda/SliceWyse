@@ -1,21 +1,38 @@
 /**
- * The one place screens go to change shared records. Groups created on the encrypted sync
- * (Marmot) are written through it; older groups and the sample data keep the previous path.
+ * The one place screens go to change shared records.
+ *
+ * Every change is a group event. For encrypted groups it is sent to the group through
+ * Marmot and applied here; for groups that only exist on this phone (made before encrypted
+ * groups, or the dev sample data) it is applied here only. Both go through the same checks
+ * in applyGroupEvent, so a group's records always follow the same rules.
  */
-import { AddExpenseUseCase, type AddExpenseInput } from '../../application/use-cases/AddExpenseUseCase';
-import { UpdateExpenseUseCase } from '../../application/use-cases/UpdateExpenseUseCase';
-import { DeleteExpenseUseCase } from '../../application/use-cases/DeleteExpenseUseCase';
-import { SettleUpUseCase } from '../../application/use-cases/SettleUpUseCase';
-import { CreateGroupUseCase } from '../../application/use-cases/CreateGroupUseCase';
 import { calculateSplit, checkPayers } from '../../domain/services/SplitCalculator';
-import { EventReducer } from '../../domain/services/EventReducer';
-import { DexieGroupRepository } from '../../infrastructure/repositories/DexieGroupRepository';
+import type { SplitType } from '../../domain/entities/Expense';
+import { db } from '../../infrastructure/db/SliceWyseDatabase';
+import { applyGroupEvent } from './applyGroupEvent';
+import { groupEventIntent, type GroupEventInput, type GroupEventType } from './GroupEvents';
 import { currentSync, startSync, syncNow } from './syncRuntime';
 
 export class NeedsEncryptedSyncError extends Error {
   constructor() {
-    super('This needs the encrypted sync, which is still starting. Try again in a moment.');
+    super('SliceWyse is still connecting. Try again in a moment.');
   }
+}
+
+export interface ExpenseInput {
+  groupId: string;
+  title: string;
+  amountCents: number;
+  currency?: string;
+  /** Who paid how much (cents); or a single payer of the whole amount via paidByPubkey. */
+  payerAmounts?: Record<string, number>;
+  paidByPubkey?: string;
+  participantPubkeys?: string[];
+  splitType?: SplitType;
+  /** Exact amount each person owes (cents); must add up to the total. */
+  splitAmounts?: Record<string, number>;
+  exactSplits?: Record<string, number>;
+  date?: number;
 }
 
 /** True when this group lives on the encrypted sync on this device. */
@@ -28,8 +45,28 @@ function newId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 }
 
+async function myPubkey(): Promise<string> {
+  const sync = currentSync();
+  if (sync) return sync.pubkey;
+  const me = await db.identities.where({ isCurrent: 1 }).first();
+  if (!me) throw new Error('Sign in first');
+  return me.pubkey;
+}
+
+/** Sends a change to an encrypted group, or applies it on this phone for a phone-only group. */
+async function record<T extends GroupEventType>(groupId: string, type: T, payload: GroupEventInput<T>): Promise<void> {
+  const sync = currentSync();
+  if (sync && (await isEncryptedGroup(groupId))) {
+    await sync.send(groupId, type, payload);
+    return;
+  }
+  const { event } = groupEventIntent(await myPubkey(), type, payload);
+  const result = await applyGroupEvent(event, groupId);
+  if (result === 'rejected' || result === 'waiting') throw new Error('This group is no longer on this phone');
+}
+
 /** Who paid what and who owes what, checked to add up to the total. */
-function payersAndShares(input: AddExpenseInput) {
+function payersAndShares(input: ExpenseInput) {
   const paid = input.payerAmounts ?? (input.paidByPubkey ? { [input.paidByPubkey]: input.amountCents } : {});
   const payers = checkPayers({ totalCents: input.amountCents, paid });
   if (!payers.ok) throw new Error(payers.problem);
@@ -55,54 +92,36 @@ function payersAndShares(input: AddExpenseInput) {
   };
 }
 
-export async function addExpense(input: AddExpenseInput): Promise<void> {
-  const sync = currentSync();
-  if (!sync || !(await isEncryptedGroup(input.groupId))) {
-    await new AddExpenseUseCase().execute(input);
-    return;
-  }
-  await sync.send(input.groupId, 'EXPENSE_CREATED', {
+function checkTitle(title: string): string {
+  const t = title.trim();
+  if (!t) throw new Error('Add a description');
+  return t;
+}
+
+export async function addExpense(input: ExpenseInput): Promise<void> {
+  await record(input.groupId, 'EXPENSE_CREATED', {
     id: newId('exp'),
     groupId: input.groupId,
-    title: input.title.trim(),
+    title: checkTitle(input.title),
     amountCents: input.amountCents,
     currency: input.currency ?? 'INR',
     ...payersAndShares(input),
     splitType: input.splitType ?? 'EQUAL',
     date: input.date ?? Date.now(),
-    createdBy: sync.pubkey,
+    createdBy: await myPubkey(),
     parentEventIds: [],
   });
 }
 
 /** Replaces an expense's details with the ones given, for everyone in the group. */
-export async function updateExpense(expenseId: string, version: number, input: AddExpenseInput): Promise<void> {
-  const { paidBy, splits } = payersAndShares(input);
-  const sync = currentSync();
-  if (!sync || !(await isEncryptedGroup(input.groupId))) {
-    if (paidBy.length !== 1) throw new Error('Older groups can only have one payer per expense');
-    await new UpdateExpenseUseCase().execute({
-      expenseId,
-      groupId: input.groupId,
-      title: input.title.trim(),
-      amountCents: input.amountCents,
-      currency: input.currency,
-      paidByPubkey: paidBy[0]!.pubkey,
-      participantPubkeys: splits.map((s) => s.pubkey),
-      splitType: 'EXACT',
-      exactSplits: Object.fromEntries(splits.map((s) => [s.pubkey, s.amountCents])),
-      parentEventId: expenseId,
-    });
-    return;
-  }
-  await sync.send(input.groupId, 'EXPENSE_UPDATED', {
+export async function updateExpense(expenseId: string, version: number, input: ExpenseInput): Promise<void> {
+  await record(input.groupId, 'EXPENSE_UPDATED', {
     id: expenseId,
     groupId: input.groupId,
-    title: input.title.trim(),
+    title: checkTitle(input.title),
     amountCents: input.amountCents,
     currency: input.currency ?? 'INR',
-    paidBy,
-    splits,
+    ...payersAndShares(input),
     splitType: input.splitType ?? 'EQUAL',
     date: input.date,
     revision: version + 1,
@@ -112,12 +131,7 @@ export async function updateExpense(expenseId: string, version: number, input: A
 
 /** Removes an expense for everyone in the group. */
 export async function deleteExpense(groupId: string, expenseId: string): Promise<void> {
-  const sync = currentSync();
-  if (!sync || !(await isEncryptedGroup(groupId))) {
-    await new DeleteExpenseUseCase().execute({ groupId, expenseId });
-    return;
-  }
-  await sync.send(groupId, 'EXPENSE_DELETED', { id: expenseId, groupId, parentEventIds: [], isDeleted: true });
+  await record(groupId, 'EXPENSE_DELETED', { id: expenseId, groupId, parentEventIds: [], isDeleted: true });
 }
 
 export async function settleUp(input: {
@@ -127,13 +141,8 @@ export async function settleUp(input: {
   amountCents: number;
   currency: string;
 }): Promise<void> {
-  const sync = currentSync();
-  if (!sync || !(await isEncryptedGroup(input.groupId))) {
-    await new SettleUpUseCase().execute(input);
-    return;
-  }
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Enter an amount');
-  await sync.send(input.groupId, 'SETTLEMENT_CREATED', {
+  await record(input.groupId, 'SETTLEMENT_CREATED', {
     id: newId('set'),
     groupId: input.groupId,
     payer: input.payerPubkey,
@@ -141,41 +150,30 @@ export async function settleUp(input: {
     amountCents: input.amountCents,
     currency: input.currency,
     date: Date.now(),
-    createdBy: sync.pubkey,
+    createdBy: await myPubkey(),
     parentEventIds: [],
   });
 }
 
-/** New groups go on the encrypted sync when it is available. Returns the group id. */
+/** Creates an encrypted group and returns its id. */
 export async function createGroup(name: string, currency: string): Promise<string> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('Give the group a name');
   const sync = currentSync() ?? (await startSync());
-  if (sync) {
-    const id = await sync.createGroup(trimmed, currency);
-    void syncNow();
-    return id;
-  }
-  // Sign-ins without a key on this device (browser extension) keep the previous kind of group for now.
-  return (await new CreateGroupUseCase().execute({ name: trimmed, currency })).id;
+  if (!sync) throw new NeedsEncryptedSyncError();
+  const id = await sync.createGroup(trimmed, currency);
+  void syncNow();
+  return id;
 }
 
 export const MAX_GROUP_NAME = 60;
 
-/** Renames a group for everyone in it (just this phone for older and sample groups). */
+/** Renames a group for everyone in it. */
 export async function renameGroup(groupId: string, name: string): Promise<void> {
   const trimmed = name.trim().replace(/\s+/g, ' ');
   if (!trimmed) throw new Error('Give the group a name');
   if (trimmed.length > MAX_GROUP_NAME) throw new Error(`Keep it under ${MAX_GROUP_NAME} characters`);
-  const sync = currentSync();
-  if (!sync || !(await isEncryptedGroup(groupId))) {
-    const repo = new DexieGroupRepository();
-    const group = await repo.getGroupById(groupId);
-    if (!group) throw new Error('This group is no longer on this phone');
-    await repo.saveGroup(EventReducer.reduceGroupUpdate(group, { type: 'GROUP_UPDATED', groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() }));
-    return;
-  }
-  await sync.send(groupId, 'GROUP_UPDATED', { groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() });
+  await record(groupId, 'GROUP_UPDATED', { groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() });
 }
 
 /** An invite link for an encrypted group. */
@@ -183,7 +181,7 @@ export async function createInviteLink(groupId: string): Promise<string> {
   const sync = currentSync();
   if (!sync) throw new NeedsEncryptedSyncError();
   if (!(await isEncryptedGroup(groupId))) {
-    throw new Error('Invite links work for groups made with this version of SliceWyse. Make a new group to invite people.');
+    throw new Error('This group was made with an earlier version and can’t be shared. Make a new group to invite people.');
   }
   const appUrl = `${location.origin}${location.pathname}`;
   return (await sync.createInvite(groupId, appUrl)).link;

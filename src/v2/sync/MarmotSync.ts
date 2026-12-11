@@ -57,7 +57,10 @@ export function admitDelay(members: string[], me: string, inviter: string | unde
   if (!members.includes(me)) return null;
   const rank = (pk: string) => bytesToHex(sha256(utf8ToBytes(`${requestId}:${pk}`)));
   const order = [...members].sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0));
-  if (inviter && order.includes(inviter)) order.splice(order.indexOf(inviter), 1), order.unshift(inviter);
+  if (inviter && order.includes(inviter)) {
+    order.splice(order.indexOf(inviter), 1);
+    order.unshift(inviter);
+  }
   return order.indexOf(me) * ADMIT_TURN_MS;
 }
 

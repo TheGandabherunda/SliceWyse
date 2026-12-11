@@ -112,7 +112,7 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
       for (const s of p.settlements) {
         if (!(await settlements.getSettlementById(s.id))) {
           const settlement = EventReducer.reduceSettlement(s);
-          await settlements.saveSettlement(s.isDeleted ? EventReducer.reduceSettlementDelete(settlement, s) : settlement);
+          await settlements.saveSettlement(s.isDeleted ? EventReducer.reduceSettlementDelete(settlement) : settlement);
         }
       }
       for (const d of p.paymentDetails) {
@@ -220,7 +220,7 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
       const existing = await settlements.getSettlementById(p.id);
       if (!existing) return 'waiting';
       if (existing.groupId !== groupId) return 'rejected';
-      await settlements.saveSettlement(EventReducer.reduceSettlementDelete(existing, event.payload));
+      await settlements.saveSettlement(EventReducer.reduceSettlementDelete(existing));
       break;
     }
   }

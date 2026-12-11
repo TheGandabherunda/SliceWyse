@@ -14,7 +14,6 @@ import { Expense } from '../../domain/entities/Expense';
 import { Settlement } from '../../domain/entities/Settlement';
 import { Money } from '../../domain/value-objects/Money';
 import { Pubkey } from '../../domain/value-objects/Pubkey';
-import { aesGcmCryptoService } from '../../infrastructure/crypto/AesGcmCryptoService';
 
 const people = {
   aditi: { pk: '1'.repeat(64), name: 'Aditi Rao' },
@@ -26,22 +25,9 @@ const people = {
 
 const DAY = 86_400_000;
 
-/**
- * Real groups get an encryption key when they are created; sample groups need one too,
- * or saving an expense fails. Stored locally only — no key is sent anywhere.
- */
-async function ensureDemoKeys(): Promise<void> {
-  const groupIds = (await db.groups.toArray()).map((g) => g.id).filter((id) => id.startsWith('demo_'));
-  for (const groupId of groupIds) {
-    if ((await db.group_keys.where('groupId').equals(groupId).count()) > 0) continue;
-    await db.group_keys.add({ groupId, keyVersion: 1, groupKeyHex: aesGcmCryptoService.generateGroupKeyHex(), createdAt: Date.now() });
-  }
-}
-
 export async function loadDemoData(): Promise<void> {
   let me = await identityService.getCurrentIdentity();
   if (!me) me = await identityService.generateIdentity('Abilash S');
-  await ensureDemoKeys();
   if ((await db.groups.count()) > 0) return;
 
   const groups = new DexieGroupRepository();
@@ -61,7 +47,6 @@ export async function loadDemoData(): Promise<void> {
       updatedAt: now - 30 * DAY,
     });
     await groups.saveGroup(g);
-    await ensureDemoKeys();
     return g;
   };
 

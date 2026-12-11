@@ -151,6 +151,36 @@ describe('Milestone 4: Pure Event Reducers', () => {
       expect(expense.amount.amountCents).toBe(8000);
       expect(expense.version).toBe(2);
     });
+
+    it('marks an expense deleted and keeps everything else, so a late edit cannot bring it back unnoticed', () => {
+      const expense = EventReducer.reduceExpense({
+        type: 'EXPENSE_CREATED',
+        id: 'exp_600',
+        groupId: 'grp_100',
+        title: 'Taxi',
+        amountCents: 900,
+        currency: 'INR',
+        paidBy: [{ pubkey: bobPk, amountCents: 900 }],
+        splits: [
+          { pubkey: alicePk, amountCents: 450 },
+          { pubkey: bobPk, amountCents: 450 },
+        ],
+        splitType: 'EQUAL',
+        date: 1700000300,
+        revision: 1,
+        parentEventIds: [],
+        isDeleted: false,
+        createdBy: bobPk,
+      } as ExpenseCreatedPayload);
+
+      const deleted = EventReducer.reduceExpenseDelete(expense, { parentEventIds: ['evt_exp_600_v1'] });
+      expect(deleted.isDeleted).toBe(true);
+      expect(deleted.version).toBe(2);
+      expect(deleted.title).toBe('Taxi');
+      expect(deleted.amount.amountCents).toBe(900);
+      expect(deleted.splits.map((s) => s.amount.amountCents)).toEqual([450, 450]);
+      expect(expense.isDeleted).toBe(false);
+    });
   });
 
   describe('Settlement Reductions', () => {

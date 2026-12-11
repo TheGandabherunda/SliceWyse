@@ -1,5 +1,5 @@
 /**
- * Spike: prove two independent devices can share an encrypted SliceWyse group
+  * Two independent devices can share an encrypted SliceWyse group
  * over a Nostr relay using Marmot (MLS). No mocks inside the library — only the
  * relay is simulated in memory.
  */

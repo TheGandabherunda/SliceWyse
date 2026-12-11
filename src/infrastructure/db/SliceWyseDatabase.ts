@@ -64,29 +64,6 @@ export interface SettlementRecord {
   syncStatus: 'QUEUED' | 'PUBLISHING' | 'ACCEPTED_BY_ONE_RELAY' | 'REPLICATED' | 'RETRY_REQUIRED';
 }
 
-export interface GroupKeyRecord {
-  id?: number;
-  groupId: string;
-  keyVersion: number;
-  groupKeyHex: string; // 64-char hex representation of 32-byte AES key
-  createdAt: number;
-}
-
-export interface SyncQueueRecord {
-  id?: number;
-  eventId: string;
-  groupId: string;
-  eventKind: number;
-  keyVersion?: number;
-  payloadJson: string;
-  signedNostrEventJson?: string; // Serialized pre-signed Nostr event (e.g. Kind 1059 Gift Wrap)
-  recipientsJson?: string;
-  status: 'QUEUED' | 'PUBLISHING' | 'ACCEPTED_BY_ONE_RELAY' | 'REPLICATED' | 'RETRY_REQUIRED';
-  acceptedRelaysJson?: string;
-  attempts: number;
-  lastAttemptAt: number;
-}
-
 export interface EventRecord {
   id: string;
   kind: number;
@@ -114,9 +91,7 @@ export class SliceWyseDatabase extends Dexie {
   members!: EntityTable<MemberRecord, 'id'>;
   expenses!: EntityTable<ExpenseRecord, 'id'>;
   settlements!: EntityTable<SettlementRecord, 'id'>;
-  group_keys!: EntityTable<GroupKeyRecord, 'id'>;
   events!: EntityTable<EventRecord, 'id'>;
-  sync_queue!: EntityTable<SyncQueueRecord, 'id'>;
   payment_details!: Dexie.Table<PaymentDetailsRecord, [string, string]>;
 
   constructor() {
@@ -136,6 +111,12 @@ export class SliceWyseDatabase extends Dexie {
     });
     this.version(4).stores({
       payment_details: '[groupId+pubkey], groupId',
+    });
+    // The first version's shared group keys and send queue are no longer used: groups sync
+    // through Marmot (MLS), which keeps its own keys. Dropping them also deletes the old keys.
+    this.version(5).stores({
+      group_keys: null,
+      sync_queue: null,
     });
   }
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { bytesToHex } from 'nostr-tools/utils';
-import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
+import { generateSecretKey } from 'nostr-tools/pure';
 import { db } from '../../src/infrastructure/db/SliceWyseDatabase';
 import { identityService } from '../../src/infrastructure/identity/IdentityService';
 

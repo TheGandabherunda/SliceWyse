@@ -11,6 +11,7 @@ import type {
   MembershipRemovedPayload,
   ExpenseCreatedPayload,
   ExpenseUpdatedPayload,
+  ExpenseDeletedPayload,
   SettlementCreatedPayload,
 } from '../events/EventSchemas';
 
@@ -21,11 +22,11 @@ export class EventReducer {
   static reduceGroup(payload: GroupCreatedPayload): Group {
     const createdAt = payload.createdAt ?? 0;
     const members = (payload.members ?? []).map(
-      (m: any) =>
+      (m) =>
         new Member({
-          pubkey: new Pubkey(typeof m === 'string' ? m : m.pubkey),
-          displayName: typeof m === 'string' ? 'Member' : m.displayName,
-          joinedAt: typeof m === 'string' ? createdAt : (m.joinedAt ?? createdAt),
+          pubkey: new Pubkey(m.pubkey),
+          displayName: m.displayName,
+          joinedAt: m.joinedAt ?? createdAt,
         })
     );
 
@@ -100,11 +101,10 @@ export class EventReducer {
    */
   static reduceExpense(payload: ExpenseCreatedPayload): Expense {
     const currency = payload.currency ?? 'USD';
-    const expenseId = payload.id ?? (payload as any).expenseId;
     const date = payload.date ?? 0;
 
     return new Expense({
-      id: expenseId,
+      id: payload.id,
       groupId: payload.groupId,
       title: payload.title,
       amount: new Money(payload.amountCents, currency),
@@ -183,7 +183,7 @@ export class EventReducer {
   /**
    * Pure reduction of EXPENSE_DELETED payload onto an existing Expense entity.
    */
-  static reduceExpenseDelete(currentExpense: Expense, payload: any): Expense {
+  static reduceExpenseDelete(currentExpense: Expense, payload: Pick<ExpenseDeletedPayload, 'parentEventIds'>): Expense {
     return new Expense({
       id: currentExpense.id,
       groupId: currentExpense.groupId,
@@ -205,11 +205,10 @@ export class EventReducer {
    */
   static reduceSettlement(payload: SettlementCreatedPayload): Settlement {
     const currency = payload.currency ?? 'USD';
-    const settlementId = payload.id ?? (payload as any).settlementId;
     const date = payload.date ?? 0;
 
     return new Settlement({
-      id: settlementId,
+      id: payload.id,
       groupId: payload.groupId,
       payer: payload.payer,
       payee: payload.payee,
@@ -222,7 +221,7 @@ export class EventReducer {
   /**
    * Pure reduction of SETTLEMENT_DELETED payload onto an existing Settlement entity.
    */
-  static reduceSettlementDelete(currentSettlement: Settlement, payload: any): Settlement {
+  static reduceSettlementDelete(currentSettlement: Settlement): Settlement {
     return new Settlement({
       id: currentSettlement.id,
       groupId: currentSettlement.groupId,
