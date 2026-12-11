@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Privacy policy · SliceWyse</title>
+  <meta name="description" content="How SliceWyse handles your data: no servers, no accounts, no tracking. Groups are end-to-end encrypted." />
+  <meta name="theme-color" content="#F3EFE7" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #f3efe7; --surface: #fffdf9; --ink: #1f1b16; --ink-2: #4f463d; --ink-3: #6f655a;
+      --rule: #e4ddd1; --accent: #c4623f; --accent-ink: #a34c2c;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12100e; --surface: #1d1a17; --ink: #f2ece4; --ink-2: #cfc6bb; --ink-3: #a79d91;
+        --rule: #332e29; --accent: #e07a55; --accent-ink: #e98d6b;
+        color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink-2);
+      font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+    h1 { font-family: Fraunces, Georgia, "Times New Roman", serif; font-weight: 300; font-size: 40px; line-height: 1.1; color: var(--ink); margin: 16px 0 8px; }
+    h2 { font-size: 18px; color: var(--ink); margin: 36px 0 8px; }
+    p, li { margin: 0 0 12px; }
+    ul { padding-left: 20px; }
+    b, strong { color: var(--ink); }
+    a { color: var(--accent-ink); }
+    .meta { color: var(--ink-3); font-size: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 20px; margin-top: 24px; }
+    .card p:last-child { margin-bottom: 0; }
+    code { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); padding: 1px 5px; border-radius: 6px; }
+    footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink-3); }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Back to SliceWyse</a>
+  <h1>Privacy policy</h1>
+  <p class="meta">Last updated 11 December 2026</p>
+
+  <div class="card">
+    <p><b>The short version:</b> SliceWyse has no servers, no accounts and no tracking. Your groups are end-to-end encrypted on your phone before anything is sent, so only the people in a group can read its expenses. Nobody running SliceWyse can see your data, because there's nowhere for us to see it.</p>
+  </div>
+
+  <h2>Who is responsible</h2>
+  <p>SliceWyse is a free, open-source app made by <a href="https://gandabherunda.dpdns.org" target="_blank" rel="noopener noreferrer">TheGandabherunda</a>. The app is a set of files served from GitHub Pages; once loaded it runs entirely on your device. Its code is public at <a href="https://github.com/TheGandabherunda/SliceWyse" target="_blank" rel="noopener noreferrer">github.com/TheGandabherunda/SliceWyse</a>, so anyone can check what it does.</p>
+
+  <h2>What we collect</h2>
+  <p><b>Nothing.</b> SliceWyse has no backend, no analytics, no crash reporting, no ads and no third-party trackers. Fonts are bundled with the app, not loaded from Google or any other service. We never ask for an email address or phone number.</p>
+
+  <h2>What stays on your phone</h2>
+  <ul>
+    <li><b>Your identity</b>: a Nostr key created on your phone, unless you sign in with your own signer app or browser extension, in which case the key stays there.</li>
+    <li><b>Your groups</b>: names, members, expenses, settlements and balances, plus the encryption state needed to read them.</li>
+    <li><b>Your settings</b>: your name, appearance, and your UPI ID or payment link.</li>
+  </ul>
+  <p>This is kept in your browser's storage for this site. Clearing the site's data, or uninstalling the app, deletes it. Make an encrypted backup from the <b>You</b> screen if you want to move to another phone.</p>
+
+  <h2>What is shared, and with whom</h2>
+  <p>To sync groups between phones, SliceWyse sends messages through <b>Nostr relays</b>: independent public servers run by other people (by default <code>nos.lol</code>, <code>relay.primal.net</code> and <code>offchain.pub</code>). Relays are not operated by SliceWyse.</p>
+  <ul>
+    <li><b>Group contents are end-to-end encrypted</b> with MLS (the Marmot protocol). Expenses, amounts, the group name, members' names and any UPI ID or payment link you choose to share are readable only by the group's members.</li>
+    <li><b>Invites</b> are encrypted with a secret that lives only in the invite link. Anyone you give the link to can ask to join, so share it only with people you mean to invite.</li>
+    <li><b>What relays can see:</b> your public Nostr key (a random-looking ID, not your name), when you send messages and how big they are, which encrypted group a message belongs to, and, like any website, your IP address. They cannot read what's inside.</li>
+    <li><b>Group members</b> see what you add to the group, your display name, and your UPI ID or payment link if you've added one.</li>
+  </ul>
+  <p>Messages on relays may be kept by the relay operators according to their own policies. Because they are encrypted, they're unreadable without the group's keys.</p>
+
+  <h2>Payments</h2>
+  <p>SliceWyse never handles money. "Pay with UPI" or a payment link opens your own payment app; anything that happens there is between you and that app.</p>
+
+  <h2>Signing in with another app</h2>
+  <p>If you use a Nostr signer (such as Amber or nsec.app) or a browser extension, SliceWyse asks it to sign or encrypt messages. Those apps have their own privacy policies.</p>
+
+  <h2>Children</h2>
+  <p>SliceWyse isn't aimed at children and collects no personal data from anyone.</p>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li>You can delete everything SliceWyse keeps on your phone at any time by clearing this site's data in your browser or uninstalling the app.</li>
+    <li>You decide what to share: your UPI ID or payment link is optional, and your display name can be anything.</li>
+    <li>Because nothing is stored on our side, there's nothing for us to export or delete on request. Encrypted messages already on public relays can't be recalled by anyone, but they remain unreadable.</li>
+  </ul>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, the new version will be published at this address and in the app's source code history.</p>
+
+  <h2>Contact</h2>
+  <p>Questions? Open an issue on <a href="https://github.com/TheGandabherunda/SliceWyse/issues" target="_blank" rel="noopener noreferrer">GitHub</a> or reach out via <a href="https://gandabherunda.dpdns.org" target="_blank" rel="noopener noreferrer">gandabherunda.dpdns.org</a>.</p>
+
+  <footer>Made with <span style="color: var(--accent)">♥</span> by <a href="https://gandabherunda.dpdns.org" target="_blank" rel="noopener noreferrer">TheGandabherunda</a></footer>
+</main>
+</body>
+</html>

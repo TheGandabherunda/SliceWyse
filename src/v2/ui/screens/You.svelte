@@ -5,6 +5,7 @@
   import { applyAppearance, loadAppearance, saveAppearance, type Palette, type SchemePreference } from '../../theme/appearance';
   import { checkBackupPassword, checkDisplayName, checkPaymentLink, checkUpiId, makeBackup } from '../../profile';
   import { currentSync, startSync } from '../../sync/syncRuntime';
+  import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
 
   interface Props {
     me: string;
@@ -282,6 +283,26 @@
     {/if}
   </section>
 
+  <!-- About -->
+  <section class="card" aria-labelledby="about-h">
+    <h2 id="about-h" class="v2-label">About SliceWyse</h2>
+    <p class="v2-cap help">
+      A free, open-source way to split bills with friends. There’s no SliceWyse server: your groups sync phone to phone over Nostr relays, end-to-end encrypted with MLS, so nobody else can read them.
+    </p>
+    <div class="links">
+      <a class="link-row" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+        <span>Source code</span><span class="v2-cap">GitHub ↗</span>
+      </a>
+      <a class="link-row" href={PRIVACY_URL} target="_blank" rel="noopener">
+        <span>Privacy policy</span><span class="v2-cap">↗</span>
+      </a>
+      <div class="link-row static">
+        <span>Version</span><span class="v2-cap">{APP_VERSION}</span>
+      </div>
+    </div>
+    <p class="love">Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
+  </section>
+
   <p class="v2-cap foot">Your ID: <span class="mono">{me.slice(0, 8)}…{me.slice(-8)}</span></p>
 </main>
 
@@ -321,6 +342,16 @@
   .actions { display: flex; gap: 10px; margin-top: 12px; }
   .backup-form { display: flex; flex-direction: column; }
   .foot { margin: 20px 4px 0; text-align: center; }
+  .links { margin-top: 12px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule); overflow: hidden; }
+  .link-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 14px;
+    color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
+  }
+  .link-row + .link-row { border-top: 1px solid var(--rule); }
+  a.link-row:hover { background: var(--surface-2); }
+  .love { margin: 14px 2px 0; font-size: 14px; color: var(--ink-2); text-align: center; }
+  .love a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 12px 2px; margin: -12px 0; }
+  .heart { color: var(--accent); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

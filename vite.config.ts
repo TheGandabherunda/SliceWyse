@@ -1,10 +1,14 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
 
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [
     svelte(),
     VitePWA({
@@ -39,6 +43,7 @@ export default defineConfig({
           },
         ],
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/privacy\.html$/],
         cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },

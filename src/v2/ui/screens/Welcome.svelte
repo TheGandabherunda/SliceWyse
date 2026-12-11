@@ -10,6 +10,7 @@
     signInWithExtension,
     signInWithPrivateKey,
   } from '../../signin';
+  import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
 
   interface Props {
     /** Called once an account exists on this device. */
@@ -115,9 +116,66 @@
       </div>
 
       <div class="hero">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Peer-to-peer · Encrypted · Open source</p>
         <h1 class="display headline">Split bills with friends. Nobody in the middle.</h1>
-        <p class="lead">Free and open source. Your expenses are encrypted on your phone. No sign-up, no ads, no company holding your data.</p>
+        <p class="lead">
+          SliceWyse keeps track of who owes whom, like Splitwise, but <b>there’s no company server</b>. Your phones sync with each other over Nostr, an open network, and everything is encrypted before it leaves your phone.
+        </p>
       </div>
+
+      <!-- A small, static picture of the app so people see what it does before signing up. -->
+      <div class="preview" aria-hidden="true">
+        <div class="pv-head">
+          <span class="v2-tile t1 sq pv-tile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16" /></svg>
+          </span>
+          <span class="pv-grow"><span class="pv-name">Goa trip</span><span class="pv-meta">4 friends · 12 expenses</span></span>
+          <span class="pv-faces">
+            <span class="pv-av a1">P</span><span class="pv-av a2">R</span><span class="pv-av a3">S</span>
+          </span>
+        </div>
+        <div class="pv-balance">
+          <span class="pv-meta">You’re owed</span>
+          <span class="display pv-amt">₹2,450</span>
+        </div>
+        <div class="pv-row">
+          <span class="pv-cat">🍤</span>
+          <span class="pv-grow"><span class="pv-item">Seafood dinner</span><span class="pv-meta">You paid ₹3,600</span></span>
+          <span class="pv-owed">+₹2,700</span>
+        </div>
+        <div class="pv-row">
+          <span class="pv-cat">🛵</span>
+          <span class="pv-grow"><span class="pv-item">Scooter rental</span><span class="pv-meta">Priya paid ₹1,000</span></span>
+          <span class="pv-owe">−₹250</span>
+        </div>
+      </div>
+
+      <ul class="features">
+        <li>
+          <span class="fi" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5" /><circle cx="19" cy="5" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M7.3 11 16.7 6.1M7.3 13l9.4 4.9M19 7.5v9" /></svg>
+          </span>
+          <span><b>Decentralized, nothing to shut down</b>Groups sync phone to phone through public Nostr relays. There’s no SliceWyse server and no one owns your data.</span>
+        </li>
+        <li>
+          <span class="fi" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          </span>
+          <span><b>End-to-end encrypted</b>Only people in a group can read it. Relays just pass along scrambled data. Built on MLS, the open standard for group encryption.</span>
+        </li>
+        <li>
+          <span class="fi" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.7 7 7.8c0 4.7 10 2.4 10 7.4 0 2.2-2.2 3.3-5 3.3s-5-1.2-5-3.1" /></svg>
+          </span>
+          <span><b>Split any way, settle with UPI</b>Equal, exact, percentages or shares, in any currency. Pay back in one tap with UPI or a payment link.</span>
+        </li>
+        <li>
+          <span class="fi" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0" /><circle cx="12" cy="19" r="1" fill="currentColor" /></svg>
+          </span>
+          <span><b>Works offline, free forever</b>Add expenses anywhere; they sync when you’re back online. No ads, no premium tier, no tracking.</span>
+        </li>
+      </ul>
 
       {#if invite}
         <div class="invite" role="note">
@@ -133,6 +191,17 @@
         <button class="v2-pill quiet go" onclick={() => go('options')}>I have an account or a Nostr key</button>
         <p class="v2-cap fine">Takes 10 seconds. <b>No email or phone number.</b></p>
       </div>
+
+      <footer class="v2-cap credits">
+        <p>
+          <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
+          <span aria-hidden="true">·</span>
+          <a href={PRIVACY_URL} target="_blank" rel="noopener">Privacy</a>
+          <span aria-hidden="true">·</span>
+          <span>v{APP_VERSION}</span>
+        </p>
+        <p>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
+      </footer>
     </main>
   {:else if stage === 'create'}
     <main class="page">
@@ -297,7 +366,51 @@
   .welcome { padding-top: calc(28px + var(--safe-top)); }
   .mark { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-variation-settings: var(--display-variation); font-size: 22px; color: var(--ink); }
   .logo { width: 38px; height: 38px; border-radius: 12px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
-  .hero { margin-top: auto; padding-top: 48px; }
+  .hero { padding-top: 40px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 6px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent-hover); font-size: 13px; font-weight: 600;
+  }
+  :global([data-theme='dark']) .eyebrow { color: var(--accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  .preview {
+    margin-top: 28px; padding: 16px; border-radius: var(--r-lg); background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--card-border), var(--shadow);
+  }
+  .pv-head, .pv-row { display: flex; align-items: center; gap: 12px; }
+  .pv-row { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--rule); }
+  .pv-tile { width: 40px; height: 40px; }
+  .pv-grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pv-name { font-size: 16px; font-weight: 600; color: var(--ink); }
+  .pv-item { font-size: 15px; font-weight: 500; color: var(--ink); }
+  .pv-meta { font-size: 13px; color: var(--ink-3); }
+  .pv-faces { display: flex; }
+  .pv-av {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; margin-left: -8px;
+    font-size: 12px; font-weight: 600; color: var(--av-ink); box-shadow: 0 0 0 2px var(--surface);
+  }
+  .pv-av.a1 { background: var(--av1); } .pv-av.a2 { background: var(--av2); } .pv-av.a3 { background: var(--av3); }
+  .pv-balance {
+    display: flex; align-items: baseline; justify-content: space-between; margin-top: 14px; padding: 12px 14px;
+    border-radius: 14px; background: var(--owed-soft);
+  }
+  .pv-amt { font-size: 28px; line-height: 1; color: var(--owed); }
+  .pv-cat { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 17px; flex: none; }
+  .pv-owed, .pv-owe { font-size: 15px; font-weight: 600; }
+  .pv-owed { color: var(--owed); }
+  .pv-owe { color: var(--owe); }
+
+  .features { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+  .features li { display: flex; gap: 14px; align-items: flex-start; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+  .features b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+  .fi { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-hover); }
+  :global([data-theme='dark']) .fi { color: var(--accent); }
+
+  .credits { margin-top: 32px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
+  .credits p { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .credits a { color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 10px 2px; margin: -10px 0; }
+  .heart { color: var(--accent); }
   .headline { font-size: 40px; line-height: 1.1; margin: 0; color: var(--ink); }
   .lead { margin: 14px 0 0; font-size: 17px; line-height: 1.5; color: var(--ink-2); }
   .lead.small { font-size: 15px; margin-top: 8px; }
