@@ -14,6 +14,7 @@ import {
   MarmotClient,
   Proposals,
   createInviteIntent,
+  getGroupMemberPubkeys,
   getKeyPackage,
   getPubkeyLeafNodes,
   type MarmotClientOptions,
@@ -21,7 +22,8 @@ import {
   type NostrNetworkInterface,
 } from '@internet-privacy/marmot-ts';
 import { nip44, type Event as NostrEvent } from 'nostr-tools';
-import { bytesToHex, hexToBytes, randomBytes } from '@noble/hashes/utils.js';
+import { bytesToHex, hexToBytes, randomBytes, utf8ToBytes } from '@noble/hashes/utils.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { z } from 'zod';
 import type { AccountSigner } from './signers';
 import {
@@ -37,6 +39,27 @@ import type { GenericKeyValueStore } from '@internet-privacy/marmot-ts';
 
 /** Join requests: addressable, so a person's latest request for an invite replaces older ones. */
 export const JOIN_REQUEST_KIND = 30519;
+
+/**
+ * How long each member waits after the one before them in line to let a newcomer in.
+ * Two members letting the same person in at once splits the group's encryption into two
+ * versions, and whoever ends up on the losing one stops seeing the others' expenses. So
+ * members take turns: the person who made the invite goes first, then everyone else in an
+ * order every phone works out the same way, one turn apart.
+ */
+export const ADMIT_TURN_MS = 60_000;
+
+/**
+ * How long `me` waits after a join request was made before letting that person in, or
+ * null if `me` isn't a member. `members` are the group's current members, not the joiner.
+ */
+export function admitDelay(members: string[], me: string, inviter: string | undefined, requestId: string): number | null {
+  if (!members.includes(me)) return null;
+  const rank = (pk: string) => bytesToHex(sha256(utf8ToBytes(`${requestId}:${pk}`)));
+  const order = [...members].sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0));
+  if (inviter && order.includes(inviter)) order.splice(order.indexOf(inviter), 1), order.unshift(inviter);
+  return order.indexOf(me) * ADMIT_TURN_MS;
+}
 
 /** Where SliceWyse records live. The app uses the browser database; tests use memory. */
 export interface GroupStore {
@@ -95,6 +118,8 @@ export interface KnownInvite {
   hash: string;
   keyHex: string;
   expiresAt: number;
+  /** Who made the invite; they get first turn at letting people in with it. */
+  createdBy?: string;
 }
 
 export interface PendingJoin {
@@ -249,7 +274,7 @@ export class MarmotSync {
     const keys = inviteKeys(secret);
     const expiresAt = this.now() + INVITE_TTL_MS;
     await this.send(groupId, 'INVITE_CREATED', { groupId, hash: keys.hash, keyHex: keys.keyHex, expiresAt, createdBy: this.pubkey });
-    await this.rememberInvite({ groupId, hash: keys.hash, keyHex: keys.keyHex, expiresAt });
+    await this.rememberInvite({ groupId, hash: keys.hash, keyHex: keys.keyHex, expiresAt, createdBy: this.pubkey });
     const view = this.view(group);
     const data: InviteLinkData = { secret, groupName: view.name, invitedBy: this.opts.displayName, relays: view.relays, expiresAt };
     return { link: `${appUrl.replace(/#.*$/, '')}${inviteFragment(data)}`, data };
@@ -378,8 +403,21 @@ export class MarmotSync {
         (p) => p.keyPackageEventId === preview.keyPackageEventId && preview.group?.name === p.groupName,
       );
       if (!match || !(await this.client.canJoinInvite(invite))) continue;
+      // Two members can let us in at the same moment; the second welcome is for a group we
+      // already joined from the first.
+      if (match.joinedGroupId) {
+        await this.client.invites.markAsRead(invite.id);
+        continue;
+      }
 
-      const { group } = await this.client.joinGroupFromWelcome({ welcomeRumor: invite });
+      let group: MarmotGroup;
+      try {
+        ({ group } = await this.client.joinGroupFromWelcome({ welcomeRumor: invite }));
+      } catch (e) {
+        if (!/already exists/i.test(String(e))) throw e;
+        await this.client.invites.markAsRead(invite.id);
+        continue;
+      }
       await this.client.invites.markAsRead(invite.id);
       const groupId = asHexId(group.id);
       match.joinedGroupId = groupId;
@@ -422,7 +460,7 @@ export class MarmotSync {
       if (e.type === 'INVITE_CREATED') {
         const p = e.payload as GroupEventPayload<'INVITE_CREATED'>;
         if (p.groupId === groupId && p.expiresAt > this.now()) {
-          await this.rememberInvite({ groupId, hash: p.hash, keyHex: p.keyHex, expiresAt: p.expiresAt });
+          await this.rememberInvite({ groupId, hash: p.hash, keyHex: p.keyHex, expiresAt: p.expiresAt, createdBy: p.createdBy });
         }
       }
       if (e.type === 'GROUP_SNAPSHOT') {
@@ -466,6 +504,9 @@ export class MarmotSync {
         // new phone is already a member but that phone isn't, and must be let in.
         const fresh = await this.group(invite.groupId);
         if (this.deviceAlreadyIn(fresh, req.pubkey, joiner.keyPackage as unknown as NostrEvent)) continue;
+        const others = getGroupMemberPubkeys(fresh.state).filter((p) => p !== req.pubkey);
+        const wait = admitDelay(others, this.pubkey, invite.createdBy, req.id);
+        if (wait === null || this.now() < req.created_at * 1000 + wait) continue;
         try {
           await this.admit(invite, req.pubkey, joiner.displayName, joiner.keyPackage as unknown as NostrEvent);
           result.admitted.push({ groupId: invite.groupId, pubkey: req.pubkey });

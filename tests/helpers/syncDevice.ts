@@ -19,10 +19,35 @@ export interface Device {
   reopen(): Device;
 }
 
+/**
+ * The shared relay as one phone sees it while some events (ids in `hidden`) haven't reached
+ * it yet — how two phones end up acting on the group at the same moment without seeing
+ * each other's change.
+ */
+function hidingNetwork(relay: FakeRelay, hidden: Set<string>) {
+  const base = fakeNetwork(relay);
+  return {
+    ...base,
+    async request(relays: string[], filters: unknown) {
+      const events = (await base.request(relays, filters as never)) as { id: string }[];
+      return events.filter((e) => !hidden.has(e.id));
+    },
+  } as typeof base;
+}
+
+/**
+ * Shared test clock for every simulated phone. Move it forward to let members whose turn to
+ * let a newcomer in comes later (see ADMIT_TURN_MS) act. Only ever moves forward.
+ */
+export const testClock = { offsetMs: 0 };
+export function advanceClock(ms: number): void {
+  testClock.offsetMs += ms;
+}
+
 export function makeDevice(
   relay: FakeRelay,
   name: string,
-  opts: { persistent?: boolean; secretKeyHex?: string } = {},
+  opts: { persistent?: boolean; secretKeyHex?: string; hidden?: Set<string> } = {},
 ): Device {
   const secretKeyHex = opts.secretKeyHex ?? bytesToHex(generateSecretKey());
   const pubkey = getPublicKey(hexToBytes(secretKeyHex));
@@ -42,12 +67,13 @@ export function makeDevice(
       signer: localSigner(secretKeyHex),
       pubkey,
       displayName: name,
-      network: fakeNetwork(relay),
+      network: opts.hidden ? hidingNetwork(relay, opts.hidden) : fakeNetwork(relay),
       relays: [TEST_RELAY],
       clientId,
       stores: db ? (marmotStores(db) as unknown as MarmotStores) : memoryStores,
       groupStore: records,
       state,
+      now: () => Date.now() + testClock.offsetMs,
     });
     return { name, sync, records, secretKeyHex, reopen: build };
   };

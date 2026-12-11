@@ -8,8 +8,9 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice, type Device } from '../helpers/syncDevice';
+import { advanceClock, makeDevice, type Device } from '../helpers/syncDevice';
 import { parseInvite } from '../../src/v2/sync/invites';
+import { ADMIT_TURN_MS } from '../../src/v2/sync/MarmotSync';
 
 const APP = 'https://slicewyse.app/';
 
@@ -76,7 +77,10 @@ describe('Invite links', () => {
     // Alice makes a link for Bob, sends it, and goes offline (she never ticks again below).
     await inviteAndJoin(groupId, alice, bob);
 
-    // Carol opens the app: she learns about the invite and lets Bob in.
+    // Carol opens the app: she learns about the invite, and once her turn comes (Alice, who
+    // made the link, gets the first one) she lets Bob in.
+    await carol.sync.tick();
+    advanceClock(ADMIT_TURN_MS);
     const carolTick = await carol.sync.tick();
     expect(carolTick.admitted).toEqual([{ groupId, pubkey: bob.sync.pubkey }]);
 

@@ -61,12 +61,30 @@
     }
   }
 
-  // While waiting, every sync round checks whether we've been let in.
+  // While waiting, check after every sync round (and every few seconds) whether this invite
+  // has been joined. Read the saved state rather than the round's result: the join may have
+  // happened in a round this screen didn't hear, or been recorded without being reported.
   $effect(() => {
-    if (stage !== 'waiting') return;
-    return onSyncChange((_status, last) => {
-      if (last?.joined.length) onJoined(last.joined[0]!);
-    });
+    if (stage !== 'waiting' || !parsed.ok) return;
+    const hash = inviteKeys(parsed.invite.secret).hash;
+    let done = false;
+    const check = async () => {
+      if (done) return;
+      const sync = currentSync();
+      const joinedId = sync && (await sync.pendingJoins()).find((p) => p.hash === hash)?.joinedGroupId;
+      if (joinedId && !done) {
+        done = true;
+        onJoined(joinedId);
+      }
+    };
+    const stop = onSyncChange(() => void check());
+    const timer = setInterval(() => void check(), 4000);
+    void check();
+    return () => {
+      done = true;
+      stop();
+      clearInterval(timer);
+    };
   });
 </script>
 
