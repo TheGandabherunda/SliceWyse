@@ -8,8 +8,11 @@ export default defineConfig({
   plugins: [
     svelte(),
     VitePWA({
-      registerType: 'prompt',
-      injectRegister: false,
+      // Register the offline service worker from the page itself, and pick up new versions on
+      // the next open without asking. (It was previously left unregistered, so the installed
+      // app had no offline mode.)
+      registerType: 'autoUpdate',
+      injectRegister: 'script',
       pwaAssets: { config: true, overrideManifestIcons: true },
       manifest: {
         id: './',
