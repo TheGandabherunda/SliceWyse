@@ -24,6 +24,8 @@
   let { me, data, onBack, onSettleUp, onStats, onInvite }: Props = $props();
 
   const net = $derived(netForMember(me, data.expenses, data.settlements));
+  /** Anyone in the group still owing anyone. Settle up stays open while this is true, even if you're square. */
+  const groupOwes = $derived(simplifiedTransfers(data.expenses, data.settlements).length > 0);
   const lines = $derived(
     [...net.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([currency, cents]) => ({ currency, net: cents })),
   );
@@ -84,7 +86,9 @@
   <div class="balance">
     <BalanceCard {lines} {detail} size="lg">
       {#snippet actions()}
-        <button class="v2-pill primary" onclick={onSettleUp} disabled={lines.length === 0}>Settle up</button>
+        <button class="v2-pill" class:primary={lines.length > 0} class:quiet={lines.length === 0} onclick={onSettleUp} disabled={!groupOwes}>
+          {lines.length === 0 && groupOwes ? 'Balances' : 'Settle up'}
+        </button>
         <button class="v2-pill quiet" onclick={onStats}>Stats</button>
       {/snippet}
     </BalanceCard>
