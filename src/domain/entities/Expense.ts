@@ -1,6 +1,6 @@
 import { Money } from '../value-objects/Money';
 
-export type SplitType = 'EQUAL' | 'EXACT' | 'PERCENTAGE';
+export type SplitType = 'EQUAL' | 'EXACT' | 'PERCENTAGE' | 'SHARES' | 'ADJUSTMENT';
 
 export interface PayerShare {
   pubkey: string;

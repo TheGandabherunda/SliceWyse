@@ -4,7 +4,7 @@
   import Home from './screens/Home.svelte';
   import Group from './screens/Group.svelte';
   import Stats from './screens/Stats.svelte';
-  import AddExpenseModal from '../../ui/components/AddExpenseModal.svelte';
+  import AddExpense from './screens/AddExpense.svelte';
   import SettleUpModal from '../../ui/components/SettleUpModal.svelte';
   import InviteMemberModal from '../../ui/components/InviteMemberModal.svelte';
   import CreateGroupModal from '../../ui/components/CreateGroupModal.svelte';
@@ -51,6 +51,11 @@
     groupMissing = false;
     refreshGroup();
   });
+
+  // Dev only: ?open=add opens Add expense on the current group, for screenshots.
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('open') === 'add') {
+    addOpen = true;
+  }
 
   function afterChange() {
     refreshKey++;
@@ -198,14 +203,17 @@
   {/if}
 
   {#if groupData}
-    <AddExpenseModal
-      isOpen={addOpen}
-      groupId={groupData.group.id}
-      currency={groupData.group.currency}
-      members={groupData.group.members}
-      onClose={() => (addOpen = false)}
-      onAdded={afterChange}
-    />
+    {#if addOpen}
+      <AddExpense
+        {me}
+        data={groupData}
+        onClose={() => (addOpen = false)}
+        onSaved={() => {
+          addOpen = false;
+          afterChange();
+        }}
+      />
+    {/if}
     <SettleUpModal
       isOpen={settleOpen}
       groupId={groupData.group.id}

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Keep in step with SplitType in src/domain/entities/Expense.ts. */
+export const SPLIT_TYPES = ['EQUAL', 'EXACT', 'PERCENTAGE', 'SHARES', 'ADJUSTMENT'] as const;
+
 export const GroupCreatedPayloadSchema = z.object({
   type: z.literal('GROUP_CREATED'),
   groupId: z.string().min(1),
@@ -66,7 +69,7 @@ export const ExpenseCreatedPayloadSchema = z.object({
       amountCents: z.number().int().nonnegative(),
     })
   ),
-  splitType: z.enum(['EQUAL', 'EXACT', 'PERCENTAGE']),
+  splitType: z.enum(SPLIT_TYPES),
   date: z.number(),
   revision: z.number().int().positive().default(1),
   parentEventIds: z.array(z.string()).default([]),
@@ -97,7 +100,7 @@ export const ExpenseUpdatedPayloadSchema = z.object({
       })
     )
     .optional(),
-  splitType: z.enum(['EQUAL', 'EXACT', 'PERCENTAGE']).optional(),
+  splitType: z.enum(SPLIT_TYPES).optional(),
   revision: z.number().int().positive(),
   parentEventIds: z.array(z.string()).default([]),
   isDeleted: z.boolean().optional(),

@@ -44,6 +44,14 @@ if (import.meta.env.DEV) {
     const r = e.reason as Error;
     show(`Unhandled: ${r?.message ?? String(r)}\n${r?.stack ?? ''}`);
   });
+  const original = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    original(...args);
+    const text = args
+      .map((a) => (a instanceof Error ? `${a.message}\n${a.stack ?? ''}` : typeof a === 'string' ? a : JSON.stringify(a)))
+      .join(' ');
+    if (document.body) show(`console.error: ${text}`);
+  };
 }
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {

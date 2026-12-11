@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { SplitType } from '../../domain/entities/Expense';
 
 export interface IdentityRecord {
   pubkey: string; // 64-char hex
@@ -33,7 +34,7 @@ export interface ExpenseRecord {
   currency: string;
   paidByJson: string; // JSON array of {pubkey, amountCents}
   splitsJson: string; // JSON array of {pubkey, amountCents}
-  splitType: 'EQUAL' | 'EXACT' | 'PERCENTAGE';
+  splitType: SplitType;
   date: number;
   revision: number;
   parentEventIdsJson: string; // JSON array of parent event IDs (DAG)
