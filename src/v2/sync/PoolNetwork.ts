@@ -1,8 +1,13 @@
 import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools';
 import type { NostrNetworkInterface, PublishResponse } from '@internet-privacy/marmot-ts';
 
-/** Public relays used when a user has not published their own relay list. */
-export const DEFAULT_RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
+/**
+ * Public relays used when a user has not published their own relay list.
+ * Each was checked to accept and give back every kind SliceWyse uses (join requests,
+ * invites, group messages, joining details) without signing in. relay.damus.io was dropped
+ * because it doesn't return invites to readers who haven't signed in.
+ */
+export const DEFAULT_RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://offchain.pub'];
 
 /** Marmot (kind 10050 DM inbox / kind 10051 key-package) and general (kind 10002) relay lists. */
 const INBOX_LIST_KINDS = [10050, 10051, 10002];
