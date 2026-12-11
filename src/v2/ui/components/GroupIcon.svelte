@@ -20,7 +20,7 @@
   {#if kind === 'home'}
     <path d="M2 20h20M5 20V10l7-6 7 6v10" /><path d="M10 20v-5h4v5" />
   {:else if kind === 'trip'}
-    <path d="M3 18c3-1 6-1 9 0s6 1 9 0" /><path d="M12 15V4l6 4-6 3" />
+    <rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
   {:else if kind === 'food'}
     <path d="M4 11h16M6 11V8a6 6 0 0 1 12 0v3M5 11l1.5 9h11l1.5-9" />
   {:else}

@@ -5,7 +5,7 @@
   import Group from './screens/Group.svelte';
   import Stats from './screens/Stats.svelte';
   import AddExpense from './screens/AddExpense.svelte';
-  import SettleUpModal from '../../ui/components/SettleUpModal.svelte';
+  import SettleUp from './screens/SettleUp.svelte';
   import InviteMemberModal from '../../ui/components/InviteMemberModal.svelte';
   import CreateGroupModal from '../../ui/components/CreateGroupModal.svelte';
   import { loadGroup, loadGroupSummaries, type GroupData } from './data';
@@ -52,9 +52,11 @@
     refreshGroup();
   });
 
-  // Dev only: ?open=add opens Add expense on the current group, for screenshots.
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('open') === 'add') {
-    addOpen = true;
+  // Dev only: ?open=add / ?open=settle opens that screen on the current group, for screenshots.
+  if (import.meta.env.DEV) {
+    const open = new URLSearchParams(location.search).get('open');
+    if (open === 'add') addOpen = true;
+    if (open === 'settle') settleOpen = true;
   }
 
   function afterChange() {
@@ -214,14 +216,17 @@
         }}
       />
     {/if}
-    <SettleUpModal
-      isOpen={settleOpen}
-      groupId={groupData.group.id}
-      currency={groupData.group.currency}
-      members={groupData.group.members}
-      onClose={() => (settleOpen = false)}
-      onSettled={afterChange}
-    />
+    {#if settleOpen}
+      <SettleUp
+        {me}
+        data={groupData}
+        onClose={() => (settleOpen = false)}
+        onSaved={() => {
+          settleOpen = false;
+          afterChange();
+        }}
+      />
+    {/if}
     <InviteMemberModal isOpen={inviteOpen} groupId={groupData.group.id} onClose={() => (inviteOpen = false)} />
   {/if}
   <CreateGroupModal isOpen={createOpen} onClose={() => (createOpen = false)} onCreated={afterChange} />

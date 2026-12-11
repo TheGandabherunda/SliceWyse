@@ -149,8 +149,8 @@
   .gname { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 2px; }
   .gname h1 { overflow-wrap: anywhere; }
   .members { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 28px; }
-  .stack { display: flex; }
-  .stack :global(.av) { box-shadow: 0 0 0 2px var(--bg); margin-left: -4px; }
+  .stack { display: flex; gap: 4px; }
+  .stack :global(.av) { box-shadow: none; margin-left: 0; }
   .stack :global(.av:first-child) { margin-left: 0; }
   .balance { margin-top: 16px; }
   .settled { background: var(--owed-soft); color: var(--owed); }
