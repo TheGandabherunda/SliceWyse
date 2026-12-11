@@ -9,9 +9,10 @@
     refreshKey?: number;
     onOpenGroup: (groupId: string) => void;
     onInvite: () => void;
+    onSettle: (friend: string, name: string) => void;
   }
 
-  let { me, refreshKey = 0, onOpenGroup, onInvite }: Props = $props();
+  let { me, refreshKey = 0, onOpenGroup, onInvite, onSettle }: Props = $props();
 
   let groups = $state<GroupData[] | null>(null);
   let failed = $state(false);
@@ -94,6 +95,11 @@
                     </button>
                   </li>
                 {/each}
+                <li class="settle-row">
+                  <button class="v2-pill primary settle" onclick={() => onSettle(f.pubkey, f.name)}>
+                    Settle up with {f.name.split(' ')[0]}
+                  </button>
+                </li>
               </ul>
             {/if}
           </div>
@@ -133,6 +139,8 @@
   }
   .line .gname { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .line span:last-child { flex: none; font-weight: 600; }
+  .settle-row { padding-top: 10px; border-top: 1px solid var(--rule); }
+  .settle { width: 100%; height: 44px; flex: none; }
   .skel { height: 200px; background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border); }
   @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 </style>

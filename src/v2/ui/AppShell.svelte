@@ -12,6 +12,7 @@
   import You from './screens/You.svelte';
   import Activity from './screens/Activity.svelte';
   import Friends from './screens/Friends.svelte';
+  import SettleFriend from './screens/SettleFriend.svelte';
   import { activitySeenAt, loadAllGroups, loadGroup, loadGroupSummaries, markActivitySeen, type GroupData } from './data';
   import { buildActivity, unreadCount } from './activity';
   import { onSyncChange, startSync } from '../sync/syncRuntime';
@@ -78,6 +79,8 @@
   // until you leave it; the dot on the tab shows when someone else added something since.
   // svelte-ignore state_referenced_locally
   let seenAt = $state(activitySeenAt(me));
+  /** Settling up with one friend across all groups (opened from Friends). */
+  let settleFriend = $state<{ pubkey: string; name: string } | null>(null);
   let activityDot = $state(false);
 
   async function checkUnread() {
@@ -194,7 +197,13 @@
   {:else if tab === 'activity'}
     <Activity {me} {refreshKey} {seenAt} onOpenGroup={openFromTab} />
   {:else if tab === 'friends'}
-    <Friends {me} {refreshKey} onOpenGroup={openFromTab} onInvite={() => (createOpen = true)} />
+    <Friends
+      {me}
+      {refreshKey}
+      onOpenGroup={openFromTab}
+      onInvite={() => (createOpen = true)}
+      onSettle={(pubkey, name) => (settleFriend = { pubkey, name })}
+    />
   {:else if route.name === 'home'}
     <Home
       {me}
@@ -280,6 +289,18 @@
     {#if inviteOpen}
       <InviteSheet groupId={groupData.group.id} groupName={groupData.group.name} onClose={() => (inviteOpen = false)} />
     {/if}
+  {/if}
+  {#if settleFriend}
+    <SettleFriend
+      {me}
+      friend={settleFriend.pubkey}
+      friendName={settleFriend.name}
+      onClose={() => (settleFriend = null)}
+      onSaved={() => {
+        settleFriend = null;
+        afterChange();
+      }}
+    />
   {/if}
   {#if createOpen}
     <NewGroupSheet
