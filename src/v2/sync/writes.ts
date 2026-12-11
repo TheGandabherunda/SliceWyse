@@ -8,6 +8,8 @@ import { DeleteExpenseUseCase } from '../../application/use-cases/DeleteExpenseU
 import { SettleUpUseCase } from '../../application/use-cases/SettleUpUseCase';
 import { CreateGroupUseCase } from '../../application/use-cases/CreateGroupUseCase';
 import { calculateSplit, checkPayers } from '../../domain/services/SplitCalculator';
+import { EventReducer } from '../../domain/services/EventReducer';
+import { DexieGroupRepository } from '../../infrastructure/repositories/DexieGroupRepository';
 import { currentSync, startSync, syncNow } from './syncRuntime';
 
 export class NeedsEncryptedSyncError extends Error {
@@ -156,6 +158,24 @@ export async function createGroup(name: string, currency: string): Promise<strin
   }
   // Sign-ins without a key on this device (browser extension) keep the previous kind of group for now.
   return (await new CreateGroupUseCase().execute({ name: trimmed, currency })).id;
+}
+
+export const MAX_GROUP_NAME = 60;
+
+/** Renames a group for everyone in it (just this phone for older and sample groups). */
+export async function renameGroup(groupId: string, name: string): Promise<void> {
+  const trimmed = name.trim().replace(/\s+/g, ' ');
+  if (!trimmed) throw new Error('Give the group a name');
+  if (trimmed.length > MAX_GROUP_NAME) throw new Error(`Keep it under ${MAX_GROUP_NAME} characters`);
+  const sync = currentSync();
+  if (!sync || !(await isEncryptedGroup(groupId))) {
+    const repo = new DexieGroupRepository();
+    const group = await repo.getGroupById(groupId);
+    if (!group) throw new Error('This group is no longer on this phone');
+    await repo.saveGroup(EventReducer.reduceGroupUpdate(group, { type: 'GROUP_UPDATED', groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() }));
+    return;
+  }
+  await sync.send(groupId, 'GROUP_UPDATED', { groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() });
 }
 
 /** An invite link for an encrypted group. */

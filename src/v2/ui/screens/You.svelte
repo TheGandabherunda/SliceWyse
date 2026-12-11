@@ -1,5 +1,6 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
+  import { nip19 } from 'nostr-tools';
   import { db } from '../../../infrastructure/db/SliceWyseDatabase';
   import { identityService } from '../../../infrastructure/identity/IdentityService';
   import { applyAppearance, loadAppearance, saveAppearance, type Palette, type SchemePreference } from '../../theme/appearance';
@@ -14,6 +15,26 @@
   }
 
   let { me, myName, onNameChanged }: Props = $props();
+
+  const npub = $derived.by(() => {
+    try {
+      return nip19.npubEncode(me);
+    } catch {
+      return me;
+    }
+  });
+  let idCopied = $state(false);
+  let copyProblem = $state('');
+  async function copyId() {
+    copyProblem = '';
+    try {
+      await navigator.clipboard.writeText(npub);
+      idCopied = true;
+      setTimeout(() => (idCopied = false), 2000);
+    } catch {
+      copyProblem = 'Couldn’t copy automatically. Press and hold the ID to copy it.';
+    }
+  }
 
   // The account can't change while this screen is open, so reading it once is correct.
   // svelte-ignore state_referenced_locally
@@ -303,7 +324,16 @@
     <p class="love">Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
   </section>
 
-  <p class="v2-cap foot">Your ID: <span class="mono">{me.slice(0, 8)}…{me.slice(-8)}</span></p>
+  <!-- Your public Nostr ID, in full: it's safe to share and is how others recognise you. -->
+  <section class="card" aria-labelledby="id-h">
+    <h2 id="id-h" class="v2-label">Your ID</h2>
+    <p class="v2-cap help">Your public Nostr ID. It's safe to share; it's not your password.</p>
+    <p class="npub mono" data-testid="npub">{npub}</p>
+    <button class="v2-pill quiet copy" type="button" onclick={copyId} aria-live="polite">
+      {idCopied ? 'Copied' : 'Copy ID'}
+    </button>
+    {#if copyProblem}<p class="v2-cap err" role="alert">{copyProblem}</p>{/if}
+  </section>
 </main>
 
 <style>
@@ -341,7 +371,11 @@
   }
   .actions { display: flex; gap: 10px; margin-top: 12px; }
   .backup-form { display: flex; flex-direction: column; }
-  .foot { margin: 20px 4px 0; text-align: center; }
+  .npub {
+    margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule);
+    font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; word-break: break-all; user-select: all;
+  }
+  .copy { width: 100%; height: 48px; margin-top: 12px; }
   .links { margin-top: 12px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule); overflow: hidden; }
   .link-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 14px;

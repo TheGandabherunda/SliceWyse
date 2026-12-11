@@ -5,9 +5,11 @@
   import Group from './screens/Group.svelte';
   import Stats from './screens/Stats.svelte';
   import AddExpense from './screens/AddExpense.svelte';
+  import ExpenseDetail from './screens/ExpenseDetail.svelte';
   import SettleUp from './screens/SettleUp.svelte';
   import InviteSheet from './components/InviteSheet.svelte';
   import NewGroupSheet from './components/NewGroupSheet.svelte';
+  import RenameGroupSheet from './components/RenameGroupSheet.svelte';
   import Join from './screens/Join.svelte';
   import You from './screens/You.svelte';
   import Activity from './screens/Activity.svelte';
@@ -16,16 +18,15 @@
   import { activitySeenAt, loadAllGroups, loadGroup, loadGroupSummaries, markActivitySeen, type GroupData } from './data';
   import { buildActivity, unreadCount } from './activity';
   import { onSyncChange, startSync } from '../sync/syncRuntime';
+  import { isEncryptedGroup } from '../sync/writes';
   import type { Tab } from './viewModel';
 
   interface Props {
     me: string;
     myName: string;
-    showInstall?: boolean;
-    onInstall?: () => void;
   }
 
-  let { me, myName: initialName, showInstall = false, onInstall }: Props = $props();
+  let { me, myName: initialName }: Props = $props();
   // svelte-ignore state_referenced_locally
   let myName = $state(initialName);
 
@@ -41,11 +42,16 @@
   let joinLink = $state<string | null>(location.hash.startsWith('#/join/') ? location.href : null);
 
   let addOpen = $state(false);
-  /** The expense being edited (opened by tapping it in a group), if any. */
-  let editingId = $state<string | null>(null);
-  const editingExpense = $derived(editingId ? groupData?.expenses.find((e) => e.id === editingId) : undefined);
+  /** The expense whose details are open (tapped in a group), if any. */
+  let viewingId = $state<string | null>(null);
+  const viewingExpense = $derived(viewingId ? groupData?.expenses.find((e) => e.id === viewingId && !e.isDeleted) : undefined);
+  /** True while the details' Edit (keypad) screen is open on top of them. */
+  let editingOpen = $state(false);
   let settleOpen = $state(false);
   let inviteOpen = $state(false);
+  let renameOpen = $state(false);
+  /** Whether a rename reaches everyone (encrypted group) or only this phone. */
+  let renameShared = $state(true);
   let createOpen = $state(false);
   let pickGroupFor = $state<null | 'add' | 'settle'>(null);
   let pickOptions = $state<Array<{ id: string; name: string }>>([]);
@@ -212,8 +218,6 @@
       {me}
       {myName}
       {refreshKey}
-      {showInstall}
-      {onInstall}
       onOpenGroup={(id) => go({ name: 'group', id })}
       onCreateGroup={() => (createOpen = true)}
       onSettleUp={() => needGroup('settle')}
@@ -234,7 +238,14 @@
       onSettleUp={() => (settleOpen = true)}
       onStats={() => go({ name: 'stats', id: route.name === 'group' ? route.id : '' })}
       onInvite={() => (inviteOpen = true)}
-      onEditExpense={(id) => (editingId = id)}
+      onOpenExpense={(id) => {
+        viewingId = id;
+        editingOpen = false;
+      }}
+      onRename={async () => {
+        renameShared = groupData ? await isEncryptedGroup(groupData.group.id) : true;
+        renameOpen = true;
+      }}
     />
   {:else if groupData && route.name === 'stats'}
     <Stats {me} data={groupData} onBack={() => go({ name: 'group', id: route.name === 'stats' ? route.id : '' })} />
@@ -278,19 +289,33 @@
           afterChange();
         }}
       />
-    {:else if editingExpense}
-      {#key editingExpense.id}
-        <AddExpense
+    {:else if viewingExpense}
+      {#if editingOpen}
+        {#key viewingExpense.id}
+          <AddExpense
+            {me}
+            data={groupData}
+            editing={viewingExpense}
+            onClose={() => (editingOpen = false)}
+            onSaved={() => {
+              editingOpen = false;
+              afterChange();
+            }}
+          />
+        {/key}
+      {:else}
+        <ExpenseDetail
           {me}
           data={groupData}
-          editing={editingExpense}
-          onClose={() => (editingId = null)}
-          onSaved={() => {
-            editingId = null;
+          expense={viewingExpense}
+          onClose={() => (viewingId = null)}
+          onEdit={() => (editingOpen = true)}
+          onDeleted={() => {
+            viewingId = null;
             afterChange();
           }}
         />
-      {/key}
+      {/if}
     {/if}
     {#if settleOpen}
       <SettleUp
@@ -305,6 +330,18 @@
     {/if}
     {#if inviteOpen}
       <InviteSheet groupId={groupData.group.id} groupName={groupData.group.name} onClose={() => (inviteOpen = false)} />
+    {/if}
+    {#if renameOpen}
+      <RenameGroupSheet
+        groupId={groupData.group.id}
+        currentName={groupData.group.name}
+        shared={renameShared}
+        onClose={() => (renameOpen = false)}
+        onRenamed={() => {
+          renameOpen = false;
+          afterChange();
+        }}
+      />
     {/if}
   {/if}
   {#if settleFriend}

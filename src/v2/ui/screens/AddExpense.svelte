@@ -1,7 +1,7 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
   import SplitSheet from '../components/SplitSheet.svelte';
-  import { addExpense, deleteExpense, updateExpense } from '../../sync/writes';
+  import { addExpense, updateExpense } from '../../sync/writes';
   import type { Expense } from '../../../domain/entities/Expense';
   import { calculateSplit, checkPayers } from '../../../domain/services/SplitCalculator';
   import type { GroupData } from '../data';
@@ -56,9 +56,8 @@
   let payer = $state(start?.payer ?? me);
   let payerAmounts = $state<Record<string, string>>(start?.payerAmounts ?? {});
 
-  let sheet = $state<null | 'split' | 'payer' | 'delete'>(null);
+  let sheet = $state<null | 'split' | 'payer'>(null);
   let saving = $state(false);
-  let deleting = $state(false);
   let saveError = $state('');
   let dateInput = $state<HTMLInputElement>();
 
@@ -150,21 +149,6 @@
       saving = false;
     }
   }
-
-  async function remove() {
-    if (!editing || deleting) return;
-    deleting = true;
-    saveError = '';
-    try {
-      await deleteExpense(data.group.id, editing.id);
-      onSaved();
-    } catch (e) {
-      console.error('Delete expense failed', e);
-      saveError = e instanceof Error ? e.message : 'Could not delete this expense';
-      deleting = false;
-      sheet = null;
-    }
-  }
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -172,10 +156,10 @@
 <div class="screen" role="dialog" aria-modal="true" aria-labelledby="add-title">
   <div class="page">
     <header class="v2-topbar">
-      <button class="v2-icon-btn" aria-label="Close without saving" onclick={onClose}>
+      <button class="v2-icon-btn" aria-label={editing ? 'Cancel editing' : 'Close without saving'} onclick={onClose}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
-      <h1 id="add-title" class="ctx">{data.group.name}</h1>
+      <h1 id="add-title" class="ctx">{editing ? 'Edit expense' : data.group.name}</h1>
       <button class="save" onclick={save} disabled={!!blocker || saving} aria-describedby="save-hint">
         {#if saving}<span class="spinner" aria-hidden="true"></span><span class="sr">Saving</span>{:else}Save{/if}
       </button>
@@ -212,9 +196,6 @@
     <p id="save-hint" class="hint" class:err={!!saveError} role={saveError ? 'alert' : undefined}>
       {saveError || (blocker && (amountText || title) ? blocker : '')}
     </p>
-    {#if editing}
-      <button class="v2-link delete" onclick={() => (sheet = 'delete')}>Delete expense</button>
-    {/if}
   </div>
 
   <div class="keypanel">
@@ -282,19 +263,6 @@
       <button class="v2-link more" onclick={() => (payerMode = 'single')}>Just one person paid</button>
     {/if}
   </div>
-{:else if sheet === 'delete' && editing}
-  <div class="scrim" role="presentation" onclick={() => !deleting && (sheet = null)}></div>
-  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-body">
-    <div class="grabber" aria-hidden="true"></div>
-    <h2 id="del-title" class="display sheet-title">Delete “{editing.title}”?</h2>
-    <p id="del-body" class="del-body">It will be removed for everyone in {data.group.name}, and balances will change.</p>
-    <div class="del-actions">
-      <button class="v2-pill quiet" onclick={() => (sheet = null)} disabled={deleting}>Keep it</button>
-      <button class="v2-pill danger" onclick={remove} disabled={deleting}>
-        {#if deleting}<span class="spinner" aria-hidden="true"></span><span class="sr">Deleting</span>{:else}Delete{/if}
-      </button>
-    </div>
-  </div>
 {/if}
 
 <style>
@@ -302,12 +270,17 @@
     position: fixed; inset: 0; z-index: 30; background: var(--bg);
     display: flex; flex-direction: column; overflow: hidden;
   }
+  /* The form fills the space above the keypad: on tall phones the amount block sits in the middle
+     of that space instead of leaving a gap above the keypad. */
   .page {
     flex: 1; overflow-y: auto; width: 100%; max-width: 600px; margin: 0 auto;
-    padding: calc(8px + var(--safe-top)) 20px 16px;
+    padding: calc(8px + var(--safe-top)) 20px 12px;
+    display: flex; flex-direction: column;
   }
+  /* Nothing in the form may shrink: on short phones it scrolls instead of squashing under the keypad. */
+  .page > * { flex-shrink: 0; }
   .ctx {
-    margin: 0; font-size: 15px; font-weight: 600; color: var(--ink-2); text-align: center;
+    margin: 0; font-size: 15px; font-weight: 600; color: var(--ink-2); text-align: center; letter-spacing: normal;
     flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .save {
@@ -321,7 +294,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-  .amount { display: flex; align-items: baseline; justify-content: center; gap: 4px; margin: 20px 0 2px; min-height: 80px; }
+  .amount { display: flex; align-items: baseline; justify-content: center; gap: 4px; margin: auto 0 2px; padding-top: 20px; min-height: 100px; }
   .sym { font-size: 32px; color: var(--ink-3); }
   .num { font-size: 72px; line-height: 1; color: var(--ink); max-width: 100%; overflow-wrap: anywhere; }
   .num.empty { color: var(--ink-3); }
@@ -352,7 +325,7 @@
   .opt.bad .v { color: var(--owe); white-space: normal; }
   .chev { color: var(--ink-3); flex: none; }
   .date-input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-  .hint { min-height: 20px; margin: 10px 4px 0; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+  .hint { min-height: 20px; margin: 10px 4px auto; font-size: 13px; font-weight: 500; color: var(--ink-3); }
   .hint.err { color: var(--owe); }
 
   .keypanel {
@@ -362,10 +335,11 @@
   }
   .keypad { display: grid; grid-template-columns: repeat(3, 1fr); }
   .keypad button {
-    height: 54px; border: 0; border-radius: 14px; background: none; cursor: pointer;
+    height: clamp(52px, 7.4dvh, 68px); border: 0; border-radius: 14px; background: none; cursor: pointer;
     font-size: 26px; font-weight: 400; color: var(--ink); display: grid; place-items: center;
   }
   .keypad button:hover, .keypad button:active { background: var(--surface-2); }
+  @media (max-height: 700px) { .keypad button { height: 46px; } }
 
   .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 50; }
   .sheet {
@@ -384,12 +358,6 @@
   .radio { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--surface-3); flex: none; }
   .radio.on { box-shadow: inset 0 0 0 7px var(--accent); }
   .more { margin: 8px -4px 0; }
-  .delete { display: block; margin: 4px 0 0; padding: 12px 4px; min-height: 44px; color: var(--owe); }
-  .del-body { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
-  .del-actions { display: flex; gap: 12px; margin-top: 24px; }
-  .v2-pill.danger { background: var(--owe-soft); color: var(--owe); font-weight: 600; }
-  .v2-pill.danger:hover { box-shadow: inset 0 0 0 1px var(--owe); }
-  .del-actions .v2-pill:disabled { opacity: 0.6; cursor: default; }
   .field {
     display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; border-radius: 12px; width: 132px; flex: none;
     background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule);

@@ -17,6 +17,7 @@ export class MemoryGroupStore implements GroupStore {
   /** `${groupId}:${pubkey}` → how that person wants to be paid. */
   paymentDetails = new Map<string, GroupEventPayload<'MEMBER_PAYMENT_DETAILS'>>();
   private seen = new Set<string>();
+  private renamedAt = new Map<string, number>();
 
   private isMember(groupId: string, pubkey: string) {
     return !!this.groups.get(groupId)?.members.some((m) => m.pubkey === pubkey);
@@ -45,6 +46,16 @@ export class MemoryGroupStore implements GroupStore {
           const key = `${groupId}:${d.pubkey}`;
           const existing = this.paymentDetails.get(key);
           if (!existing || existing.updatedAt < d.updatedAt) this.paymentDetails.set(key, { groupId, ...d });
+        }
+        break;
+      }
+      case 'GROUP_UPDATED': {
+        const g = this.groups.get(groupId);
+        if (!g || !this.isMember(groupId, e.author)) return 'wait';
+        const at = this.renamedAt.get(groupId) ?? 0;
+        if (e.payload.updatedAt > at && e.payload.name?.trim()) {
+          g.name = e.payload.name.trim();
+          this.renamedAt.set(groupId, e.payload.updatedAt);
         }
         break;
       }

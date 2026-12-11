@@ -19,10 +19,11 @@
     onSettleUp: () => void;
     onStats: () => void;
     onInvite: () => void;
-    onEditExpense: (expenseId: string) => void;
+    onOpenExpense: (expenseId: string) => void;
+    onRename: () => void;
   }
 
-  let { me, data, onBack, onSettleUp, onStats, onInvite, onEditExpense }: Props = $props();
+  let { me, data, onBack, onSettleUp, onStats, onInvite, onOpenExpense, onRename }: Props = $props();
 
   const net = $derived(netForMember(me, data.expenses, data.settlements));
   /** Anyone in the group still owing anyone. Settle up stays open while this is true, even if you're square. */
@@ -72,7 +73,12 @@
   </div>
 
   <div class="gname">
-    <h1 class="display v2-page-title">{data.group.name}</h1>
+    <button class="name-btn" onclick={onRename} aria-label="Rename group, now {data.group.name}">
+      <h1 class="display v2-page-title">{data.group.name}</h1>
+      <span class="pencil" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
+      </span>
+    </button>
     <span class="v2-tile sq {tileStyleFor(data.group.id)}"><GroupIcon name={data.group.name} /></span>
   </div>
   <div class="members">
@@ -111,7 +117,7 @@
             {@const e = item.expense}
             {@const impact = expenseImpact(e, me)}
             {@const payer = e.paidBy.length === 1 ? nameIn(data.group, e.paidBy[0]!.pubkey, me) : `${e.paidBy.length} people`}
-            <button class="v2-row tap" onclick={() => onEditExpense(e.id)} aria-label="Edit {e.title}">
+            <button class="v2-row tap" onclick={() => onOpenExpense(e.id)} aria-label="Open {e.title}">
               <span class="v2-cat" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
               </span>
@@ -153,6 +159,17 @@
 <style>
   .gname { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 2px; }
   .gname h1 { overflow-wrap: anywhere; }
+  .name-btn {
+    display: flex; align-items: flex-end; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0;
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px;
+  }
+  .name-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+  .pencil {
+    flex: none; width: 32px; height: 32px; margin-bottom: 4px; border-radius: 16px; display: grid; place-items: center;
+    background: var(--surface-2); color: var(--ink-2); transition: background-color 140ms ease;
+  }
+  .name-btn:hover .pencil, .name-btn:active .pencil { background: var(--surface-3); }
+  @media (prefers-reduced-motion: reduce) { .pencil { transition: none; } }
   .members { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 28px; }
   .stack { display: flex; gap: 4px; }
   .stack :global(.av) { box-shadow: none; margin-left: 0; }

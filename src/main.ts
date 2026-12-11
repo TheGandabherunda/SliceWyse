@@ -6,6 +6,7 @@ import './ui/styles/tokens.css';
 import './v2/theme/tokens.css';
 import { applyAppearance, loadAppearance, watchSystemScheme } from './v2/theme/appearance';
 import App from './App.svelte';
+import { captureInstallPrompt } from './v2/install';
 
 let appearance = loadAppearance();
 if (import.meta.env.DEV) {
@@ -58,6 +59,9 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   const { loadDemoData } = await import('./v2/dev/demoData');
   await loadDemoData();
 }
+
+// Before mounting: Chrome fires its "can install" event early, and the Home card needs it.
+captureInstallPrompt();
 
 const app = mount(App, {
   target: document.getElementById('app')!,

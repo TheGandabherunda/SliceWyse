@@ -8,7 +8,8 @@
  * - only current members can add, edit or delete expenses and settlements; any member may
  *   correct a shared bill, as in Splitwise;
  * - an existing expense or settlement is never re-created over its id;
- * - a later GROUP_CREATED cannot rewrite the group.
+ * - a later GROUP_CREATED cannot rewrite the group;
+ * - any member can rename the group, and the most recent rename wins.
  * Marmot has already checked that the sender is in the encrypted group before this runs.
  */
 import { db } from '../../infrastructure/db/SliceWyseDatabase';
@@ -32,6 +33,26 @@ const settlements = new DexieSettlementRepository();
  * - rejected: never valid here (wrong group); drop it
  */
 export type ApplyResult = 'applied' | 'duplicate' | 'waiting' | 'rejected';
+
+/** Time of the newest rename applied per group, so a late older rename can't win. */
+const renameTimes = new Map<string, number>();
+
+/** After a restart: work it out from the renames this phone has already applied. */
+async function lastRenameAt(groupId: string): Promise<number> {
+  let latest = 0;
+  await db.events
+    .where('groupId')
+    .equals(groupId)
+    .each((row) => {
+      try {
+        const e = JSON.parse(row.rawEvent) as { type?: string; payload?: { updatedAt?: number } };
+        if (e.type === 'GROUP_UPDATED' && typeof e.payload?.updatedAt === 'number') latest = Math.max(latest, e.payload.updatedAt);
+      } catch {
+        /* not one of ours */
+      }
+    });
+  return latest;
+}
 
 async function alreadyApplied(eventId: string): Promise<boolean> {
   return (await db.events.get(eventId)) !== undefined;
@@ -119,8 +140,17 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
       break;
     }
     case 'GROUP_UPDATED': {
-      if (!current) return 'waiting';
-      await groups.saveGroup(EventReducer.reduceGroupUpdate(current, event.payload));
+      // Any member may rename the group; the latest rename wins, so an older one arriving late
+      // can't undo a newer name.
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      const p = event.payload as GroupEvent<'GROUP_UPDATED'>['payload'];
+      const renamedAt = renameTimes.get(groupId) ?? (await lastRenameAt(groupId));
+      if (p.updatedAt <= renamedAt) {
+        changed = false;
+        break;
+      }
+      renameTimes.set(groupId, p.updatedAt);
+      await groups.saveGroup(EventReducer.reduceGroupUpdate(current, { ...p, name: p.name?.trim() || undefined }));
       break;
     }
     case 'MEMBERSHIP_ADDED': {

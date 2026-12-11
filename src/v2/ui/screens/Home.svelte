@@ -2,6 +2,7 @@
   import BalanceCard from '../components/BalanceCard.svelte';
   import GroupIcon from '../components/GroupIcon.svelte';
   import Avatar from '../components/Avatar.svelte';
+  import InstallCard from '../components/InstallCard.svelte';
   import { loadGroupSummaries, type GroupSummary } from '../data';
   import { formatMoney, overallBalance, tileStyleFor } from '../viewModel';
 
@@ -13,11 +14,9 @@
     onCreateGroup: () => void;
     onSettleUp: () => void;
     onProfile: () => void;
-    showInstall?: boolean;
-    onInstall?: () => void;
   }
 
-  let { me, myName, refreshKey = 0, onOpenGroup, onCreateGroup, onSettleUp, onProfile, showInstall = false, onInstall }: Props = $props();
+  let { me, myName, refreshKey = 0, onOpenGroup, onCreateGroup, onSettleUp, onProfile }: Props = $props();
 
   let summaries = $state<GroupSummary[] | null>(null);
   let failed = $state(false);
@@ -69,16 +68,9 @@
         <button class="v2-pill primary" onclick={onSettleUp} disabled={balanceLines.length === 0}>Settle up</button>
         <button class="v2-pill quiet" onclick={onCreateGroup}>New group</button>
       {/snippet}
-      {#snippet strip()}
-        {#if showInstall}
-          <button class="strip" onclick={onInstall}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" /></svg>
-            <span class="grow">Install SliceWyse on your phone</span>
-            <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-          </button>
-        {/if}
-      {/snippet}
     </BalanceCard>
+
+    <InstallCard />
 
     <div class="v2-section-head">
       <h2 class="v2-label">Groups</h2>
@@ -139,13 +131,6 @@
   .foot { margin-top: auto; display: flex; flex-direction: column; padding-top: 12px; }
   .amt { font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--ink); }
   .chev { color: var(--ink-3); flex: none; }
-  .strip {
-    width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 20px;
-    border: 0; border-top: 1px solid var(--rule); background: none; cursor: pointer;
-    font-size: 15px; font-weight: 500; color: var(--ink-2); text-align: left;
-  }
-  .strip .grow { flex: 1; }
-  .strip:hover { background: var(--surface-2); }
   .skeleton { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border); }
   .hero-skel { height: 236px; }
   .tile-skel { height: 164px; }
