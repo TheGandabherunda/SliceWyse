@@ -37,6 +37,18 @@ describe('ADR-005 Commit 7: Architecture Verification & Replay Audit', () => {
   const expenseRepo = new DexieExpenseRepository();
   const settlementRepo = new DexieSettlementRepository();
 
+  /**
+   * Ids of every event stored for the group so far. The next event names all of them as its
+   * parents, so replay order follows the order events really happened in.
+   *
+   * The test used to take "the last row" as the single parent, but db.events comes back sorted
+   * by event id (random), not by when events were saved. About 1 run in 8 that picked an event
+   * from before the latest one, so a later delete could replay before the expense it deletes.
+   */
+  async function allEventIds(groupId: string): Promise<string[]> {
+    return (await db.events.where('groupId').equals(groupId).toArray()).map((e) => e.id);
+  }
+
   beforeEach(async () => {
     await db.identities.clear();
     await db.group_keys.clear();
@@ -136,9 +148,15 @@ describe('ADR-005 Commit 7: Architecture Verification & Replay Audit', () => {
     const groupWithBob = await groupRepo.getGroupById(groupId);
     expect(groupWithBob?.hasMember(bobPubkey)).toBe(true);
 
-    // Step 5: Add Expenses
-    const eventsStep4 = await db.events.where('groupId').equals(groupId).toArray();
-    const tipStep4 = eventsStep4[eventsStep4.length - 1].id;
+    // Step 5: Add Expenses. Each new event names the event(s) the previous step added as its
+    // parents, so the replay below sees the true order.
+    const seen = new Set(await allEventIds(groupId));
+    const addedSince = async (): Promise<string[]> => {
+      const now = await allEventIds(groupId);
+      const fresh = now.filter((id) => !seen.has(id));
+      fresh.forEach((id) => seen.add(id));
+      return fresh;
+    };
 
     const expense1 = await addExpense.execute({
       groupId,
@@ -146,11 +164,10 @@ describe('ADR-005 Commit 7: Architecture Verification & Replay Audit', () => {
       amountCents: 8000,
       currency: 'USD',
       paidByPubkey: alicePubkey,
-      parentEventIds: [tipStep4],
+      parentEventIds: [...seen],
     });
-
-    const eventsStep5 = await db.events.where('groupId').equals(groupId).toArray();
-    const tipStep5 = eventsStep5[eventsStep5.length - 1].id;
+    const afterExpense1 = await addedSince();
+    expect(afterExpense1).toHaveLength(1);
 
     const expense2 = await addExpense.execute({
       groupId,
@@ -158,26 +175,24 @@ describe('ADR-005 Commit 7: Architecture Verification & Replay Audit', () => {
       amountCents: 4000,
       currency: 'USD',
       paidByPubkey: bobPubkey,
-      parentEventIds: [tipStep5],
+      parentEventIds: afterExpense1,
     });
+    const afterExpense2 = await addedSince();
+    expect(afterExpense2).toHaveLength(1);
 
     // Step 6: Update Expense 1
-    const eventsStep6 = await db.events.where('groupId').equals(groupId).toArray();
-    const tipStep6 = eventsStep6[eventsStep6.length - 1].id;
-
     const updatedExpense1 = await updateExpense.execute({
       expenseId: expense1.id,
       groupId,
       title: 'Organic Groceries',
       amountCents: 9500,
-      parentEventId: tipStep6,
+      parentEventId: afterExpense2[0]!,
     });
     expect(updatedExpense1.title).toBe('Organic Groceries');
+    const afterUpdate = await addedSince();
+    expect(afterUpdate).toHaveLength(1);
 
     // Step 7: Create Settlement (Bob settles $30 to Alice)
-    const eventsStep7 = await db.events.where('groupId').equals(groupId).toArray();
-    const tipStep7 = eventsStep7[eventsStep7.length - 1].id;
-
     const settlement = await settleUp.execute({
       groupId,
       payerPubkey: bobPubkey,
@@ -186,12 +201,15 @@ describe('ADR-005 Commit 7: Architecture Verification & Replay Audit', () => {
       currency: 'USD',
     });
     expect(settlement).toBeDefined();
+    const afterSettlement = await addedSince();
+    expect(afterSettlement).toHaveLength(1);
 
-    // Step 8: Delete Expense 2
+    // Step 8: Delete Expense 2. Its parent is the update (which comes after expense 2), not the
+    // settle-up: settle-ups record no parents, so a delete hung off one could replay too early.
     const deletedExpense2 = await deleteExpense.execute({
       expenseId: expense2.id,
       groupId,
-      parentEventId: tipStep7,
+      parentEventId: afterUpdate[0]!,
     });
     expect(deletedExpense2.isDeleted).toBe(true);
 
