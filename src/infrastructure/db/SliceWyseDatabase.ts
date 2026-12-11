@@ -6,6 +6,11 @@ export interface IdentityRecord {
   secretKey?: string; // Hex secret key if locally generated/imported
   displayName: string;
   isExtension: boolean; // true if NIP-07 extension
+  /**
+   * Remote signer (NIP-46: Amber, nsec.app, nsecBunker). The account key stays in that app;
+   * this device keeps only the connection details and its own throwaway client key.
+   */
+  remoteSigner?: { bunkerPubkey: string; relays: string[]; clientSecretKey: string };
   isCurrent: number; // 1 for true, 0 for false (IndexedDB key constraint)
   createdAt: number;
 }

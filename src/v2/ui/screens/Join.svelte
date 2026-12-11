@@ -48,7 +48,11 @@
         stage = 'unsupported';
         return;
       }
-      await sync.requestJoin(parsed.invite);
+      const alreadyIn = await sync.requestJoin(parsed.invite);
+      if (alreadyIn) {
+        onJoined(alreadyIn);
+        return;
+      }
       stage = 'waiting';
       void syncNow();
     } catch (e) {

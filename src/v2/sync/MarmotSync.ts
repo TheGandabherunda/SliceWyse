@@ -13,15 +13,17 @@
 import {
   MarmotClient,
   Proposals,
-  getGroupMemberPubkeys,
+  createInviteIntent,
+  getKeyPackage,
+  getPubkeyLeafNodes,
   type MarmotClientOptions,
   type MarmotGroup,
   type NostrNetworkInterface,
 } from '@internet-privacy/marmot-ts';
-import { finalizeEvent, nip44, type Event as NostrEvent } from 'nostr-tools';
+import { nip44, type Event as NostrEvent } from 'nostr-tools';
 import { bytesToHex, hexToBytes, randomBytes } from '@noble/hashes/utils.js';
 import { z } from 'zod';
-import { LocalKeySigner } from './LocalKeySigner';
+import type { AccountSigner } from './signers';
 import {
   decodeGroupEvent,
   groupEventIntent,
@@ -60,7 +62,10 @@ export interface MarmotStores {
 }
 
 export interface MarmotSyncOptions {
-  secretKeyHex: string;
+  /** Signs and encrypts as the account: a key on this device, a browser extension, or a remote signer. */
+  signer: AccountSigner;
+  /** The account's public key (hex). Known up front so nothing waits on the signer to start. */
+  pubkey: string;
   displayName: string;
   network: NostrNetworkInterface;
   relays: string[];
@@ -120,7 +125,7 @@ function asHexId(id: Uint8Array | string): string {
 export class MarmotSync {
   readonly pubkey: string;
   readonly client: MarmotClient;
-  private readonly sk: Uint8Array;
+  private readonly signer: AccountSigner;
   private readonly opts: MarmotSyncOptions;
   private readonly now: () => number;
   /** Events that arrived before what they depend on, per group. */
@@ -130,11 +135,10 @@ export class MarmotSync {
   constructor(opts: MarmotSyncOptions) {
     this.opts = opts;
     this.now = opts.now ?? Date.now;
-    this.sk = hexToBytes(opts.secretKeyHex);
-    const signer = new LocalKeySigner(this.sk);
-    this.pubkey = signer.getPublicKey();
+    this.signer = opts.signer;
+    this.pubkey = opts.pubkey;
     this.client = new MarmotClient({
-      signer: signer as never,
+      signer: opts.signer as never,
       network: opts.network,
       clientId: opts.clientId,
       ...opts.stores,
@@ -252,10 +256,26 @@ export class MarmotSync {
   }
 
   /**
-   * Asks to join using an invite link. Publishes a fresh key package and an encrypted join
-   * request; any member who is online lets us in, and we finish joining on a later tick.
+   * The group this phone is already in that an invite belongs to, if any. Invites carry the
+   * group's name, not its id, so this looks for one of our groups with that invite on record.
    */
-  async requestJoin(invite: InviteLinkData): Promise<void> {
+  async groupForInvite(invite: InviteLinkData): Promise<string | null> {
+    const hash = inviteKeys(invite.secret).hash;
+    const known = (await this.invites()).find((i) => i.hash === hash);
+    if (!known) return null;
+    const mine = (await this.client.groups.listIds()).map(asHexId);
+    return mine.includes(known.groupId) ? known.groupId : null;
+  }
+
+  /**
+   * Asks to join with an invite link. Publishes a fresh key package and an encrypted join
+   * request; any member who is online lets us in, and we finish joining on a later tick.
+   * If this phone is already in that group it does nothing and returns the group id, so
+   * opening a link twice never re-adds anyone.
+   */
+  async requestJoin(invite: InviteLinkData): Promise<string | null> {
+    const already = await this.groupForInvite(invite);
+    if (already) return already;
     const keys = inviteKeys(invite.secret);
     const relays = [...new Set([...invite.relays, ...this.opts.relays])];
     // A fresh publication slot per request, so it can't be linked to our other key packages.
@@ -266,19 +286,17 @@ export class MarmotSync {
 
     const body = JSON.stringify({ v: 1, displayName: this.opts.displayName, keyPackage: kpEvent });
     const content = nip44.v2.encrypt(body, hexToBytes(keys.keyHex));
-    const request = finalizeEvent(
-      {
-        kind: JOIN_REQUEST_KIND,
-        created_at: Math.floor(this.now() / 1000),
-        tags: [
-          ['d', keys.hash],
-          ['h', keys.hash],
-          ['expiration', String(Math.floor(invite.expiresAt / 1000))],
-        ],
-        content,
-      },
-      this.sk,
-    );
+    const request = await this.signer.signEvent({
+      kind: JOIN_REQUEST_KIND,
+      created_at: Math.floor(this.now() / 1000),
+      tags: [
+        ['d', keys.hash],
+        ['h', keys.hash],
+        ['expiration', String(Math.floor(invite.expiresAt / 1000))],
+      ],
+      content,
+    });
+    if (request.pubkey !== this.pubkey) throw new Error('Your signer signed as a different account. Check which account it is using.');
     const results = await this.opts.network.publish(relays, request as never);
     if (!Object.values(results).some((r) => r.ok)) {
       throw new Error('No relay accepted your request to join. Check your connection and try again.');
@@ -294,6 +312,7 @@ export class MarmotSync {
       keyPackageEventId: kpEvent.id,
     });
     await this.setList('pendingJoins', pending);
+    return null;
   }
 
   /**
@@ -442,9 +461,11 @@ export class MarmotSync {
       for (const req of requests) {
         const joiner = await this.readJoinRequest(req, invite);
         if (!joiner) continue;
-        // Someone else may have let them in already; check the encrypted group itself.
+        // Skip if this exact phone is already in (someone else let it in, or it never left).
+        // Compare the phone's own key, not the person: a person restoring their account on a
+        // new phone is already a member but that phone isn't, and must be let in.
         const fresh = await this.group(invite.groupId);
-        if (getGroupMemberPubkeys(fresh.state).includes(req.pubkey)) continue;
+        if (this.deviceAlreadyIn(fresh, req.pubkey, joiner.keyPackage as unknown as NostrEvent)) continue;
         try {
           await this.admit(invite, req.pubkey, joiner.displayName, joiner.keyPackage as unknown as NostrEvent);
           result.admitted.push({ groupId: invite.groupId, pubkey: req.pubkey });
@@ -454,6 +475,18 @@ export class MarmotSync {
         }
       }
     }
+  }
+
+  /** True when the phone that made this join request is already one of the group's devices. */
+  private deviceAlreadyIn(group: MarmotGroup, pubkey: string, keyPackage: NostrEvent): boolean {
+    let requested: Uint8Array;
+    try {
+      requested = getKeyPackage(keyPackage as never).leafNode.signaturePublicKey;
+    } catch {
+      return false;
+    }
+    const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
+    return getPubkeyLeafNodes(group.state, pubkey).some((leaf) => same(leaf.signaturePublicKey, requested));
   }
 
   private async readJoinRequest(req: NostrEvent, invite: KnownInvite) {
@@ -469,7 +502,18 @@ export class MarmotSync {
 
   private async admit(invite: KnownInvite, pubkey: string, displayName: string, keyPackage: NostrEvent): Promise<void> {
     const groupId = invite.groupId;
-    await this.client.groups.invite(groupId, keyPackage as never);
+    const before = await this.group(groupId);
+    if (getPubkeyLeafNodes(before.state, pubkey).length === 0) {
+      await this.client.groups.invite(groupId, keyPackage as never);
+    } else {
+      // They restored their account on a new phone. The group allows one entry per person,
+      // so in one step: drop their old phone (it can't read anything new) and add the new one.
+      const add = createInviteIntent({ keyPackageEvent: keyPackage as never, actorPubkey: this.pubkey });
+      await this.client.groups.commit(groupId, {
+        extraProposals: [Proposals.proposeRemoveUser(pubkey), ...(add.extraProposals ?? [])],
+        welcomeRecipients: add.welcomeRecipients,
+      });
+    }
 
     // Make the newcomer an admin too, so they can let others in later.
     const current = this.view(await this.group(groupId)).adminPubkeys;

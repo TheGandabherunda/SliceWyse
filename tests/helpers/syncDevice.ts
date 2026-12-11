@@ -1,9 +1,10 @@
 /** A simulated phone running MarmotSync against a shared in-memory relay. */
 import 'fake-indexeddb/auto';
 import { InMemoryKeyValueStore } from '@internet-privacy/marmot-ts/extra';
-import { generateSecretKey } from 'nostr-tools';
-import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
+import { generateSecretKey, getPublicKey } from 'nostr-tools';
+import { bytesToHex, hexToBytes, randomBytes } from '@noble/hashes/utils.js';
 import { MarmotSync, type MarmotStores } from '../../src/v2/sync/MarmotSync';
+import { localSigner } from '../../src/v2/sync/signers';
 import { MarmotDatabase, marmotStores } from '../../src/v2/sync/IdbKeyValueStore';
 import { MemoryGroupStore } from './memoryGroupStore';
 import { FakeRelay, TEST_RELAY, fakeNetwork } from './marmotHarness';
@@ -12,12 +13,19 @@ export interface Device {
   name: string;
   sync: MarmotSync;
   records: MemoryGroupStore;
+  /** The account key, so a test can restore the same account on another "phone". */
+  secretKeyHex: string;
   /** Same identity and storage, fresh app session (as after closing and reopening). */
   reopen(): Device;
 }
 
-export function makeDevice(relay: FakeRelay, name: string, opts: { persistent?: boolean } = {}): Device {
-  const secretKeyHex = bytesToHex(generateSecretKey());
+export function makeDevice(
+  relay: FakeRelay,
+  name: string,
+  opts: { persistent?: boolean; secretKeyHex?: string } = {},
+): Device {
+  const secretKeyHex = opts.secretKeyHex ?? bytesToHex(generateSecretKey());
+  const pubkey = getPublicKey(hexToBytes(secretKeyHex));
   const clientId = bytesToHex(randomBytes(32));
   const records = new MemoryGroupStore();
   const state = new InMemoryKeyValueStore<unknown>();
@@ -31,7 +39,8 @@ export function makeDevice(relay: FakeRelay, name: string, opts: { persistent?: 
 
   const build = (): Device => {
     const sync = new MarmotSync({
-      secretKeyHex,
+      signer: localSigner(secretKeyHex),
+      pubkey,
       displayName: name,
       network: fakeNetwork(relay),
       relays: [TEST_RELAY],
@@ -40,7 +49,7 @@ export function makeDevice(relay: FakeRelay, name: string, opts: { persistent?: 
       groupStore: records,
       state,
     });
-    return { name, sync, records, reopen: build };
+    return { name, sync, records, secretKeyHex, reopen: build };
   };
   return build();
 }

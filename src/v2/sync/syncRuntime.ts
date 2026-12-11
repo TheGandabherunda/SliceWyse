@@ -9,6 +9,7 @@ import { DEFAULT_RELAYS, PoolNetwork } from './PoolNetwork';
 import { IdbKeyValueStore, MarmotDatabase, marmotStores } from './IdbKeyValueStore';
 import { DexieGroupStore } from './DexieGroupStore';
 import { MarmotSync, type MarmotStores, type TickResult } from './MarmotSync';
+import { signerFor } from './accountSigner';
 
 export type SyncStatus = 'off' | 'starting' | 'up-to-date' | 'syncing' | 'offline';
 
@@ -87,13 +88,16 @@ function relaysToUse(): string[] {
 
 async function start(): Promise<MarmotSync | null> {
   const identity = await db.identities.where({ isCurrent: 1 }).first();
-  if (!identity?.secretKey) return null;
+  if (!identity) return null;
+  const signer = signerFor(identity);
+  if (!signer) return null;
 
   setStatus('starting');
   const relays = relaysToUse();
   const marmotDb = new MarmotDatabase(`slicewyse-marmot-${identity.pubkey}`);
   sync = new MarmotSync({
-    secretKeyHex: identity.secretKey,
+    signer,
+    pubkey: identity.pubkey,
     displayName: identity.displayName,
     network: new PoolNetwork({ fallbackRelays: relays }),
     relays,

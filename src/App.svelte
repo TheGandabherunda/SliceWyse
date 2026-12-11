@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { identityService } from './infrastructure/identity/IdentityService';
-  import Onboarding from './ui/routes/Onboarding.svelte';
+  import Welcome from './v2/ui/screens/Welcome.svelte';
   import AppShell from './v2/ui/AppShell.svelte';
   import JoinGroupModal from './ui/components/JoinGroupModal.svelte';
 
@@ -60,7 +60,8 @@
     <div class="spinner"></div>
   </div>
 {:else if !hasIdentity}
-  <Onboarding onComplete={checkIdentity} />
+  <!-- An invite link (#/join/…) opened here stays in the address, so the Join screen opens next. -->
+  <Welcome onDone={checkIdentity} />
 {:else if me}
   {#key shellKey}
     <AppShell me={me.pubkey} myName={me.name} />
