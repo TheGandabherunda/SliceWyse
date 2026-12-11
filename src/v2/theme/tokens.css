@@ -31,18 +31,27 @@
   --av1: #e9c9a8; --av2: #c9d8c0; --av3: #c7d3e0;
   --av4: #e5c3c7; --av5: #d9cde6; --av6: #ead9a6;
   --chrome: #f3efe7;
+  --card-border: transparent;
+  --nav-bg: #fbf9f4;
+  --nav-active: #f0ddd3;
+  --nav-active-ink: #8e3f2a;
 }
 
+/* Dark: cards are lifted well above the page and get a faint edge, so they never blend in. */
 [data-palette='terracotta'][data-theme='dark'],
 :root[data-theme='dark']:not([data-palette]) {
-  --bg: #121110;
-  --surface: #1c1b19;
-  --surface-2: #272522;
-  --surface-3: #3a3733;
+  --bg: #0e0d0c;
+  --surface: #242220;
+  --surface-2: #33302c;
+  --surface-3: #46423d;
   --ink: #f3efea;
   --ink-2: #d0c9c0;
-  --ink-3: #a39b90;
-  --rule: #2d2a27;
+  --ink-3: #a8a095;
+  --rule: #38342f;
+  --card-border: #3a3631;
+  --nav-bg: #242220;
+  --nav-active: #46302a;
+  --nav-active-ink: #f4b89c;
   --accent: #e58e6b;
   --accent-hover: #f0a585;
   --accent-soft: #3a261d;
@@ -61,7 +70,7 @@
   --av-ink: #f4eee6;
   --av1: #6b4e36; --av2: #44583f; --av3: #3f4e62;
   --av4: #644049; --av5: #54496b; --av6: #665830;
-  --chrome: #121110;
+  --chrome: #0e0d0c;
 }
 
 [data-palette='teal'] {
@@ -92,17 +101,25 @@
   --av1: #cfddeb; --av2: #cbe4da; --av3: #dcd6ec;
   --av4: #ecd6da; --av5: #d5e3ee; --av6: #e6e1cc;
   --chrome: #eef2f5;
+  --card-border: transparent;
+  --nav-bg: #fafcfd;
+  --nav-active: #d2ece8;
+  --nav-active-ink: #0b5c56;
 }
 
 [data-palette='teal'][data-theme='dark'] {
-  --bg: #0e1215;
-  --surface: #171c20;
-  --surface-2: #20272c;
-  --surface-3: #313a41;
+  --bg: #0a0d10;
+  --surface: #1d2328;
+  --surface-2: #2a3238;
+  --surface-3: #3b454c;
   --ink: #eaf0f3;
   --ink-2: #c5d0d7;
-  --ink-3: #93a1ab;
-  --rule: #263036;
+  --ink-3: #98a6b0;
+  --rule: #313a41;
+  --card-border: #343e45;
+  --nav-bg: #1d2328;
+  --nav-active: #173b37;
+  --nav-active-ink: #8adbcf;
   --accent: #3fb8a9;
   --accent-hover: #63cabd;
   --accent-soft: #15302d;
@@ -121,7 +138,7 @@
   --av-ink: #eaf0f3;
   --av1: #34495f; --av2: #2f5246; --av3: #463f5e;
   --av4: #5a3c43; --av5: #344a5a; --av6: #55502f;
-  --chrome: #0e1215;
+  --chrome: #0a0d10;
 }
 
 :root {
