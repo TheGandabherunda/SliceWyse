@@ -173,7 +173,7 @@ export class EventReducer {
       paidBy,
       splits,
       splitType,
-      date: currentExpense.date,
+      date: payload.date ?? currentExpense.date,
       version: payload.revision ?? currentExpense.version + 1,
       previousVersionId: payload.parentEventIds?.[0] ?? currentExpense.previousVersionId,
       createdBy: currentExpense.createdBy,

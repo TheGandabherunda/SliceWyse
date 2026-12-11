@@ -134,6 +134,52 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/** What the Add expense form needs to show an existing expense for editing. */
+export interface ExpenseFormValues {
+  amountText: string;
+  title: string;
+  dateIso: string;
+  payerMode: 'single' | 'multiple';
+  payer: string;
+  payerAmounts: Record<string, string>;
+  split: SplitForm;
+}
+
+interface StoredExpense {
+  title: string;
+  amount: { amountCents: number };
+  paidBy: ReadonlyArray<{ pubkey: string; amount: { amountCents: number } }>;
+  splits: ReadonlyArray<{ pubkey: string; amount: { amountCents: number } }>;
+  splitType: string;
+  date: number;
+}
+
+/**
+ * An existing expense as form values. Equal splits reopen as equal among the same people;
+ * any other split reopens as the exact amounts each person ended up with, because the
+ * percentages or shares typed originally aren't stored.
+ */
+export function formFromExpense(expense: StoredExpense, people: readonly string[]): ExpenseFormValues {
+  const split = newSplitForm(people);
+  const owed = expense.splits.filter((s) => s.amount.amountCents > 0);
+  if (expense.splitType === 'EQUAL') {
+    split.included = people.filter((p) => owed.some((s) => s.pubkey === p));
+  } else {
+    split.mode = 'EXACT';
+    split.exact = Object.fromEntries(owed.map((s) => [s.pubkey, plainNumber(s.amount.amountCents)]));
+  }
+  const payers = expense.paidBy.filter((p) => p.amount.amountCents > 0);
+  return {
+    amountText: plainNumber(expense.amount.amountCents),
+    title: expense.title,
+    dateIso: isoDate(expense.date),
+    payerMode: payers.length > 1 ? 'multiple' : 'single',
+    payer: payers[0]?.pubkey ?? people[0] ?? '',
+    payerAmounts: payers.length > 1 ? Object.fromEntries(payers.map((p) => [p.pubkey, plainNumber(p.amount.amountCents)])) : {},
+    split,
+  };
+}
+
 export function isoDate(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

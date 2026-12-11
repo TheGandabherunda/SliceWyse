@@ -19,9 +19,10 @@
     onSettleUp: () => void;
     onStats: () => void;
     onInvite: () => void;
+    onEditExpense: (expenseId: string) => void;
   }
 
-  let { me, data, onBack, onSettleUp, onStats, onInvite }: Props = $props();
+  let { me, data, onBack, onSettleUp, onStats, onInvite, onEditExpense }: Props = $props();
 
   const net = $derived(netForMember(me, data.expenses, data.settlements));
   /** Anyone in the group still owing anyone. Settle up stays open while this is true, even if you're square. */
@@ -110,7 +111,7 @@
             {@const e = item.expense}
             {@const impact = expenseImpact(e, me)}
             {@const payer = e.paidBy.length === 1 ? nameIn(data.group, e.paidBy[0]!.pubkey, me) : `${e.paidBy.length} people`}
-            <div class="v2-row">
+            <button class="v2-row tap" onclick={() => onEditExpense(e.id)} aria-label="Edit {e.title}">
               <span class="v2-cat" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
               </span>
@@ -129,7 +130,7 @@
                   <div class="l v2-cap">your share</div>
                 {/if}
               </div>
-            </div>
+            </button>
           {:else}
             {@const s = item.settlement}
             <div class="v2-row">
@@ -159,4 +160,8 @@
   .balance { margin-top: 16px; }
   .settled { background: var(--owed-soft); color: var(--owed); }
   .v2-pill:disabled { opacity: 0.55; cursor: default; }
+  .tap { cursor: pointer; color: inherit; font: inherit; transition: background-color 140ms ease; }
+  .tap:hover, .tap:active { background: var(--surface-2); }
+  .tap:focus-visible { outline-offset: -2px; }
+  @media (prefers-reduced-motion: reduce) { .tap { transition: none; } }
 </style>

@@ -41,6 +41,9 @@
   let joinLink = $state<string | null>(location.hash.startsWith('#/join/') ? location.href : null);
 
   let addOpen = $state(false);
+  /** The expense being edited (opened by tapping it in a group), if any. */
+  let editingId = $state<string | null>(null);
+  const editingExpense = $derived(editingId ? groupData?.expenses.find((e) => e.id === editingId) : undefined);
   let settleOpen = $state(false);
   let inviteOpen = $state(false);
   let createOpen = $state(false);
@@ -231,6 +234,7 @@
       onSettleUp={() => (settleOpen = true)}
       onStats={() => go({ name: 'stats', id: route.name === 'group' ? route.id : '' })}
       onInvite={() => (inviteOpen = true)}
+      onEditExpense={(id) => (editingId = id)}
     />
   {:else if groupData && route.name === 'stats'}
     <Stats {me} data={groupData} onBack={() => go({ name: 'group', id: route.name === 'stats' ? route.id : '' })} />
@@ -274,6 +278,19 @@
           afterChange();
         }}
       />
+    {:else if editingExpense}
+      {#key editingExpense.id}
+        <AddExpense
+          {me}
+          data={groupData}
+          editing={editingExpense}
+          onClose={() => (editingId = null)}
+          onSaved={() => {
+            editingId = null;
+            afterChange();
+          }}
+        />
+      {/key}
     {/if}
     {#if settleOpen}
       <SettleUp

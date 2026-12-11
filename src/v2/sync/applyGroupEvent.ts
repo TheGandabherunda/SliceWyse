@@ -154,7 +154,7 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
         await expenses.saveExpense(EventReducer.reduceExpenseDelete(existing, event.payload));
         break;
       }
-      // The shared reducer forgets the date and a prior delete; keep both.
+      // The shared reducer forgets a prior delete; keep it.
       const updated = EventReducer.reduceExpenseUpdate(existing, event.payload);
       await expenses.saveExpense(
         new Expense({
@@ -165,7 +165,7 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
           paidBy: [...updated.paidBy],
           splits: [...updated.splits],
           splitType: updated.splitType,
-          date: existing.date,
+          date: updated.date,
           version: updated.version,
           previousVersionId: updated.previousVersionId,
           isDeleted: existing.isDeleted,

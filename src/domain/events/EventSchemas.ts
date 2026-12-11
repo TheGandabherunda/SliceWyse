@@ -101,6 +101,7 @@ export const ExpenseUpdatedPayloadSchema = z.object({
     )
     .optional(),
   splitType: z.enum(SPLIT_TYPES).optional(),
+  date: z.number().int().nonnegative().optional(),
   revision: z.number().int().positive(),
   parentEventIds: z.array(z.string()).default([]),
   isDeleted: z.boolean().optional(),

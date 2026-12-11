@@ -1,7 +1,8 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
   import SplitSheet from '../components/SplitSheet.svelte';
-  import { addExpense } from '../../sync/writes';
+  import { addExpense, deleteExpense, updateExpense } from '../../sync/writes';
+  import type { Expense } from '../../../domain/entities/Expense';
   import { calculateSplit, checkPayers } from '../../../domain/services/SplitCalculator';
   import type { GroupData } from '../data';
   import { nameIn } from '../data';
@@ -11,6 +12,7 @@
     describeDate,
     describeSplit,
     displayAmount,
+    formFromExpense,
     isoDate,
     isoToTimestamp,
     newSplitForm,
@@ -25,11 +27,13 @@
   interface Props {
     me: string;
     data: GroupData;
+    /** When set, the form opens with this expense filled in and Save changes it. */
+    editing?: Expense;
     onClose: () => void;
     onSaved: () => void;
   }
 
-  let { me, data, onClose, onSaved }: Props = $props();
+  let { me, data, editing, onClose, onSaved }: Props = $props();
 
   const currency = $derived(data.group.currency);
   /** You first, then everyone else in the group. */
@@ -40,18 +44,21 @@
   );
   const pubkeys = $derived(people.map((p) => p.pubkey));
 
-  let amountText = $state('');
-  let title = $state('');
-  let dateIso = $state(isoDate(Date.now()));
   // svelte-ignore state_referenced_locally
-  let split = $state(newSplitForm(data.group.members.map((m) => m.pubkey.value)));
-  let payerMode = $state<'single' | 'multiple'>('single');
+  const start = editing ? formFromExpense(editing, data.group.members.map((m) => m.pubkey.value)) : null;
+  let amountText = $state(start?.amountText ?? '');
+  let title = $state(start?.title ?? '');
+  let dateIso = $state(start?.dateIso ?? isoDate(Date.now()));
   // svelte-ignore state_referenced_locally
-  let payer = $state(me);
-  let payerAmounts = $state<Record<string, string>>({});
+  let split = $state(start?.split ?? newSplitForm(data.group.members.map((m) => m.pubkey.value)));
+  let payerMode = $state<'single' | 'multiple'>(start?.payerMode ?? 'single');
+  // svelte-ignore state_referenced_locally
+  let payer = $state(start?.payer ?? me);
+  let payerAmounts = $state<Record<string, string>>(start?.payerAmounts ?? {});
 
-  let sheet = $state<null | 'split' | 'payer'>(null);
+  let sheet = $state<null | 'split' | 'payer' | 'delete'>(null);
   let saving = $state(false);
+  let deleting = $state(false);
   let saveError = $state('');
   let dateInput = $state<HTMLInputElement>();
 
@@ -123,7 +130,7 @@
     saving = true;
     saveError = '';
     try {
-      await addExpense({
+      const input = {
         groupId: data.group.id,
         title: title.trim(),
         amountCents: totalCents,
@@ -131,13 +138,31 @@
         payerAmounts: payerResult.amounts,
         splitType: split.mode,
         splitAmounts: splitResult.amounts,
-        date: isoToTimestamp(dateIso),
-      });
+        // Keep an edited expense's time of day when its date hasn't changed.
+        date: editing && dateIso === isoDate(editing.date) ? editing.date : isoToTimestamp(dateIso),
+      };
+      if (editing) await updateExpense(editing.id, editing.version, input);
+      else await addExpense(input);
       onSaved();
     } catch (e) {
-      console.error('Add expense failed', e);
+      console.error('Save expense failed', e);
       saveError = e instanceof Error ? e.message : 'Could not save this expense';
       saving = false;
+    }
+  }
+
+  async function remove() {
+    if (!editing || deleting) return;
+    deleting = true;
+    saveError = '';
+    try {
+      await deleteExpense(data.group.id, editing.id);
+      onSaved();
+    } catch (e) {
+      console.error('Delete expense failed', e);
+      saveError = e instanceof Error ? e.message : 'Could not delete this expense';
+      deleting = false;
+      sheet = null;
     }
   }
 </script>
@@ -187,6 +212,9 @@
     <p id="save-hint" class="hint" class:err={!!saveError} role={saveError ? 'alert' : undefined}>
       {saveError || (blocker && (amountText || title) ? blocker : '')}
     </p>
+    {#if editing}
+      <button class="v2-link delete" onclick={() => (sheet = 'delete')}>Delete expense</button>
+    {/if}
   </div>
 
   <div class="keypanel">
@@ -253,6 +281,19 @@
       </p>
       <button class="v2-link more" onclick={() => (payerMode = 'single')}>Just one person paid</button>
     {/if}
+  </div>
+{:else if sheet === 'delete' && editing}
+  <div class="scrim" role="presentation" onclick={() => !deleting && (sheet = null)}></div>
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-body">
+    <div class="grabber" aria-hidden="true"></div>
+    <h2 id="del-title" class="display sheet-title">Delete “{editing.title}”?</h2>
+    <p id="del-body" class="del-body">It will be removed for everyone in {data.group.name}, and balances will change.</p>
+    <div class="del-actions">
+      <button class="v2-pill quiet" onclick={() => (sheet = null)} disabled={deleting}>Keep it</button>
+      <button class="v2-pill danger" onclick={remove} disabled={deleting}>
+        {#if deleting}<span class="spinner" aria-hidden="true"></span><span class="sr">Deleting</span>{:else}Delete{/if}
+      </button>
+    </div>
   </div>
 {/if}
 
@@ -343,6 +384,12 @@
   .radio { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--surface-3); flex: none; }
   .radio.on { box-shadow: inset 0 0 0 7px var(--accent); }
   .more { margin: 8px -4px 0; }
+  .delete { display: block; margin: 4px 0 0; padding: 12px 4px; min-height: 44px; color: var(--owe); }
+  .del-body { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+  .del-actions { display: flex; gap: 12px; margin-top: 24px; }
+  .v2-pill.danger { background: var(--owe-soft); color: var(--owe); font-weight: 600; }
+  .v2-pill.danger:hover { box-shadow: inset 0 0 0 1px var(--owe); }
+  .del-actions .v2-pill:disabled { opacity: 0.6; cursor: default; }
   .field {
     display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; border-radius: 12px; width: 132px; flex: none;
     background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule);

@@ -59,6 +59,17 @@ export class MemoryGroupStore implements GroupStore {
         if (!this.expenses.has(e.payload.id)) this.expenses.set(e.payload.id, { ...e.payload, isDeleted: false });
         break;
       }
+      case 'EXPENSE_UPDATED':
+      case 'EXPENSE_DELETED': {
+        const existing = this.expenses.get(e.payload.id);
+        if (!this.isMember(groupId, e.author) || !existing) return 'wait';
+        if (e.type === 'EXPENSE_DELETED') existing.isDeleted = true;
+        else {
+          const { type: _t, revision: _r, parentEventIds: _p, isDeleted: _d, ...changes } = e.payload;
+          for (const [k, v] of Object.entries(changes)) if (v !== undefined) (existing as Record<string, unknown>)[k] = v;
+        }
+        break;
+      }
       case 'SETTLEMENT_CREATED': {
         if (!this.isMember(groupId, e.author)) return 'wait';
         if (!this.settlements.has(e.payload.id)) this.settlements.set(e.payload.id, { ...e.payload, isDeleted: false });

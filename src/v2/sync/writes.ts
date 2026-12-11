@@ -3,6 +3,8 @@
  * (Marmot) are written through it; older groups and the sample data keep the previous path.
  */
 import { AddExpenseUseCase, type AddExpenseInput } from '../../application/use-cases/AddExpenseUseCase';
+import { UpdateExpenseUseCase } from '../../application/use-cases/UpdateExpenseUseCase';
+import { DeleteExpenseUseCase } from '../../application/use-cases/DeleteExpenseUseCase';
 import { SettleUpUseCase } from '../../application/use-cases/SettleUpUseCase';
 import { CreateGroupUseCase } from '../../application/use-cases/CreateGroupUseCase';
 import { calculateSplit, checkPayers } from '../../domain/services/SplitCalculator';
@@ -24,14 +26,8 @@ function newId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 }
 
-export async function addExpense(input: AddExpenseInput): Promise<void> {
-  const sync = currentSync();
-  if (!sync || !(await isEncryptedGroup(input.groupId))) {
-    await new AddExpenseUseCase().execute(input);
-    return;
-  }
-  const currency = input.currency ?? 'INR';
-
+/** Who paid what and who owes what, checked to add up to the total. */
+function payersAndShares(input: AddExpenseInput) {
   const paid = input.payerAmounts ?? (input.paidByPubkey ? { [input.paidByPubkey]: input.amountCents } : {});
   const payers = checkPayers({ totalCents: input.amountCents, paid });
   if (!payers.ok) throw new Error(payers.problem);
@@ -51,20 +47,75 @@ export async function addExpense(input: AddExpenseInput): Promise<void> {
     if (!r.ok) throw new Error(r.problem);
     shares = r.amounts;
   }
+  return {
+    paidBy: Object.entries(payers.amounts).map(([pubkey, amountCents]) => ({ pubkey, amountCents })),
+    splits: Object.entries(shares).map(([pubkey, amountCents]) => ({ pubkey, amountCents })),
+  };
+}
 
+export async function addExpense(input: AddExpenseInput): Promise<void> {
+  const sync = currentSync();
+  if (!sync || !(await isEncryptedGroup(input.groupId))) {
+    await new AddExpenseUseCase().execute(input);
+    return;
+  }
   await sync.send(input.groupId, 'EXPENSE_CREATED', {
     id: newId('exp'),
     groupId: input.groupId,
     title: input.title.trim(),
     amountCents: input.amountCents,
-    currency,
-    paidBy: Object.entries(payers.amounts).map(([pubkey, amountCents]) => ({ pubkey, amountCents })),
-    splits: Object.entries(shares).map(([pubkey, amountCents]) => ({ pubkey, amountCents })),
+    currency: input.currency ?? 'INR',
+    ...payersAndShares(input),
     splitType: input.splitType ?? 'EQUAL',
     date: input.date ?? Date.now(),
     createdBy: sync.pubkey,
     parentEventIds: [],
   });
+}
+
+/** Replaces an expense's details with the ones given, for everyone in the group. */
+export async function updateExpense(expenseId: string, version: number, input: AddExpenseInput): Promise<void> {
+  const { paidBy, splits } = payersAndShares(input);
+  const sync = currentSync();
+  if (!sync || !(await isEncryptedGroup(input.groupId))) {
+    if (paidBy.length !== 1) throw new Error('Older groups can only have one payer per expense');
+    await new UpdateExpenseUseCase().execute({
+      expenseId,
+      groupId: input.groupId,
+      title: input.title.trim(),
+      amountCents: input.amountCents,
+      currency: input.currency,
+      paidByPubkey: paidBy[0]!.pubkey,
+      participantPubkeys: splits.map((s) => s.pubkey),
+      splitType: 'EXACT',
+      exactSplits: Object.fromEntries(splits.map((s) => [s.pubkey, s.amountCents])),
+      parentEventId: expenseId,
+    });
+    return;
+  }
+  await sync.send(input.groupId, 'EXPENSE_UPDATED', {
+    id: expenseId,
+    groupId: input.groupId,
+    title: input.title.trim(),
+    amountCents: input.amountCents,
+    currency: input.currency ?? 'INR',
+    paidBy,
+    splits,
+    splitType: input.splitType ?? 'EQUAL',
+    date: input.date,
+    revision: version + 1,
+    parentEventIds: [],
+  });
+}
+
+/** Removes an expense for everyone in the group. */
+export async function deleteExpense(groupId: string, expenseId: string): Promise<void> {
+  const sync = currentSync();
+  if (!sync || !(await isEncryptedGroup(groupId))) {
+    await new DeleteExpenseUseCase().execute({ groupId, expenseId });
+    return;
+  }
+  await sync.send(groupId, 'EXPENSE_DELETED', { id: expenseId, groupId, parentEventIds: [], isDeleted: true });
 }
 
 export async function settleUp(input: {
