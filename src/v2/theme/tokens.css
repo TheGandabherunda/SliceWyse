@@ -1,0 +1,138 @@
+/* SliceWyse v2 design tokens.
+   Palette: data-palette="terracotta" (default) | "teal".  Scheme: data-theme="light" | "dark".
+   Both attributes live on <html>; see appearance.ts. */
+
+:root,
+[data-palette='terracotta'] {
+  --bg: #f3efe7;
+  --surface: #fbf9f4;
+  --surface-2: #ebe5d9;
+  --surface-3: #ded6c6;
+  --ink: #2c2a26;
+  --ink-2: #4a463e;
+  --ink-3: #6b6556;
+  --rule: #dcd4c3;
+  --accent: #b25a3c;
+  --accent-hover: #8e3f2a;
+  --accent-soft: #f0ddd3;
+  --on-accent: #fff8f0;
+  --owed: #3f6b45;
+  --owed-soft: #dce7d6;
+  --owe: #a2473e;
+  --owe-soft: #f3dcd6;
+  --ring: #8e3f2a;
+  --shadow: 0 1px 2px rgba(60, 45, 30, 0.06), 0 8px 24px rgba(60, 45, 30, 0.07);
+  --fab-shadow: 0 6px 18px rgba(178, 90, 60, 0.35);
+  --tile1-bg: #e9d3b7; --tile1-fg: #6b4a2a;
+  --tile2-bg: #c9dcd3; --tile2-fg: #2f5a48;
+  --tile3-bg: #e4cbcb; --tile3-fg: #7a3a3a;
+  --tile4-bg: #ebe5d9; --tile4-fg: #4a463e;
+  --av-ink: #2c2a26;
+  --av1: #e9c9a8; --av2: #c9d8c0; --av3: #c7d3e0;
+  --av4: #e5c3c7; --av5: #d9cde6; --av6: #ead9a6;
+  --chrome: #f3efe7;
+}
+
+[data-palette='terracotta'][data-theme='dark'],
+:root[data-theme='dark']:not([data-palette]) {
+  --bg: #121110;
+  --surface: #1c1b19;
+  --surface-2: #272522;
+  --surface-3: #3a3733;
+  --ink: #f3efea;
+  --ink-2: #d0c9c0;
+  --ink-3: #a39b90;
+  --rule: #2d2a27;
+  --accent: #e58e6b;
+  --accent-hover: #f0a585;
+  --accent-soft: #3a261d;
+  --on-accent: #1a0f0a;
+  --owed: #86c29a;
+  --owed-soft: #1c2b21;
+  --owe: #f09a8a;
+  --owe-soft: #34201d;
+  --ring: #f0a585;
+  --shadow: 0 0 0 1px #2b2825;
+  --fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --tile1-bg: #3a2e22; --tile1-fg: #eac9a0;
+  --tile2-bg: #1f322a; --tile2-fg: #a6d3be;
+  --tile3-bg: #3a2425; --tile3-fg: #edb5b1;
+  --tile4-bg: #2a2724; --tile4-fg: #cfc8bf;
+  --av-ink: #f4eee6;
+  --av1: #6b4e36; --av2: #44583f; --av3: #3f4e62;
+  --av4: #644049; --av5: #54496b; --av6: #665830;
+  --chrome: #121110;
+}
+
+[data-palette='teal'] {
+  --bg: #eef2f5;
+  --surface: #fafcfd;
+  --surface-2: #e1e8ed;
+  --surface-3: #cbd5dc;
+  --ink: #1b2430;
+  --ink-2: #3b4756;
+  --ink-3: #5a6777;
+  --rule: #d6dee4;
+  --accent: #0f766e;
+  --accent-hover: #0b5c56;
+  --accent-soft: #d2ece8;
+  --on-accent: #f2fbf9;
+  --owed: #24683f;
+  --owed-soft: #dceee2;
+  --owe: #a33a33;
+  --owe-soft: #f6e1de;
+  --ring: #0b5c56;
+  --shadow: 0 1px 2px rgba(20, 35, 50, 0.06), 0 8px 24px rgba(20, 35, 50, 0.07);
+  --fab-shadow: 0 6px 18px rgba(15, 118, 110, 0.32);
+  --tile1-bg: #dce6f1; --tile1-fg: #2b4a6c;
+  --tile2-bg: #d2e8e2; --tile2-fg: #1d5a4f;
+  --tile3-bg: #e7ddec; --tile3-fg: #5b3a68;
+  --tile4-bg: #e1e8ed; --tile4-fg: #3b4756;
+  --av-ink: #1b2430;
+  --av1: #cfddeb; --av2: #cbe4da; --av3: #dcd6ec;
+  --av4: #ecd6da; --av5: #d5e3ee; --av6: #e6e1cc;
+  --chrome: #eef2f5;
+}
+
+[data-palette='teal'][data-theme='dark'] {
+  --bg: #0e1215;
+  --surface: #171c20;
+  --surface-2: #20272c;
+  --surface-3: #313a41;
+  --ink: #eaf0f3;
+  --ink-2: #c5d0d7;
+  --ink-3: #93a1ab;
+  --rule: #263036;
+  --accent: #3fb8a9;
+  --accent-hover: #63cabd;
+  --accent-soft: #15302d;
+  --on-accent: #04110f;
+  --owed: #7fc497;
+  --owed-soft: #172a20;
+  --owe: #f09a8a;
+  --owe-soft: #33201e;
+  --ring: #63cabd;
+  --shadow: 0 0 0 1px #232c32;
+  --fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --tile1-bg: #1f2c3b; --tile1-fg: #a9c6e6;
+  --tile2-bg: #18302b; --tile2-fg: #9fd5c8;
+  --tile3-bg: #2c2234; --tile3-fg: #d3b8e0;
+  --tile4-bg: #222a30; --tile4-fg: #c5d0d7;
+  --av-ink: #eaf0f3;
+  --av1: #34495f; --av2: #2f5246; --av3: #463f5e;
+  --av4: #5a3c43; --av5: #344a5a; --av6: #55502f;
+  --chrome: #0e1215;
+}
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --t-micro: 140ms;
+  --t-std: 220ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
