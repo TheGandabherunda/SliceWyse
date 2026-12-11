@@ -22,8 +22,9 @@ It updates itself: the next time you open it after a new version is published, y
 
 ## What you can do
 
-- **Groups:** create a group for a trip, a flat or a dinner, and invite people with a link or QR code. They can join even if you're offline.
+- **Groups:** create a group for a trip, a flat or a dinner, and invite people with a link or QR code. They can join even if you're offline. Anyone in the group can rename it.
 - **Add expenses:** use the keypad, pick who paid (one person or several) and the date, and split it **equally**, by **exact amounts**, **percentages**, **shares**, or **adjust** someone's part up or down.
+- **Expense details:** tap an expense to see who paid, who's in it and each person's share, then edit or delete it.
 - **Any currency:** balances are kept per currency and never mixed.
 - **See who owes whom:** each group shows your balance and a Balances view (total spent, each person's share and what they paid).
 - **Settle up:** record a full or part payment. **Pay with UPI** opens your UPI app for rupee balances; otherwise use the payment link a friend has shared.
@@ -116,7 +117,7 @@ public/              icons, privacy.html
 tests/               unit, integration, property and end-to-end tests
 ```
 
-The older documents in this repository ([ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [DATA_MODEL.md](DATA_MODEL.md), [NOSTR.md](NOSTR.md), [DECISIONS.md](DECISIONS.md)) describe the **first** design, which used a shared NIP-44 group key. New groups use Marmot/MLS as described above; those documents will be updated.
+The design in more detail (group events, what goes over the network, invites, what's stored on the phone) is in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 ### Publishing
 
@@ -132,7 +133,7 @@ Bug reports and ideas are welcome: [open an issue](https://github.com/TheGandabh
 
 ## License
 
-A licence file hasn't been added yet. Until one is, the code is public to read, but it isn't formally licensed for reuse.
+SliceWyse is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0). You can use, study, change and share it. If you run a changed version for other people, for example as a website, you must share your changes under the same licence.
 
 ---
 
