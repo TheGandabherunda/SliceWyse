@@ -39,6 +39,22 @@
   let authUrl = $state<string | null>(null);
   let privateKey = $state('');
 
+  // Welcome carousel: slides swipe sideways (CSS scroll-snap); the dots follow and can be tapped.
+  const SLIDE_COUNT = 6;
+  let carousel = $state<HTMLElement>();
+  let slide = $state(0);
+
+  function onCarouselScroll() {
+    if (!carousel || !carousel.clientWidth) return;
+    slide = Math.min(SLIDE_COUNT - 1, Math.max(0, Math.round(carousel.scrollLeft / carousel.clientWidth)));
+  }
+
+  function showSlide(i: number) {
+    if (!carousel) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    carousel.scrollTo({ left: i * carousel.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+  }
+
   function go(next: Stage) {
     problem = '';
     nameProblem = '';
@@ -115,94 +131,124 @@
         SliceWyse
       </div>
 
-      <div class="hero">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Peer-to-peer · Encrypted · Open source</p>
-        <h1 class="display headline">Split bills with friends. Nobody in the middle.</h1>
-        <p class="lead">
-          SliceWyse keeps track of who owes whom, like Splitwise, but <b>there’s no company server</b>. Your phones sync with each other over Nostr, an open network, and everything is encrypted before it leaves your phone.
-        </p>
+      <div
+        class="carousel"
+        bind:this={carousel}
+        onscroll={onCarouselScroll}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="What SliceWyse is"
+      >
+        <section class="slide" role="group" aria-roledescription="slide" aria-label="1 of {SLIDE_COUNT}">
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Peer-to-peer · Encrypted · Open source</p>
+          <h1 class="display headline">Split bills with friends. Nobody in the middle.</h1>
+          <p class="lead">
+            Keep track of who owes whom, like Splitwise, but <b>there’s no company server</b>. Your phones sync with each other, encrypted end to end.
+          </p>
+        </section>
+
+        <section class="slide" role="group" aria-roledescription="slide" aria-label="2 of {SLIDE_COUNT}">
+          <!-- A small, static picture of the app so people see what it does before signing up. -->
+          <div class="preview" aria-hidden="true">
+            <div class="pv-head">
+              <span class="v2-tile t1 sq pv-tile">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16" /></svg>
+              </span>
+              <span class="pv-grow"><span class="pv-name">Goa trip</span><span class="pv-meta">4 friends · 12 expenses</span></span>
+              <span class="pv-faces">
+                <span class="pv-av a1">P</span><span class="pv-av a2">R</span><span class="pv-av a3">S</span>
+              </span>
+            </div>
+            <div class="pv-balance">
+              <span class="pv-meta">You’re owed</span>
+              <span class="display pv-amt">₹2,450</span>
+            </div>
+            <div class="pv-row">
+              <span class="pv-cat">🍤</span>
+              <span class="pv-grow"><span class="pv-item">Seafood dinner</span><span class="pv-meta">You paid ₹3,600</span></span>
+              <span class="pv-owed">+₹2,700</span>
+            </div>
+            <div class="pv-row">
+              <span class="pv-cat">🛵</span>
+              <span class="pv-grow"><span class="pv-item">Scooter rental</span><span class="pv-meta">Priya paid ₹1,000</span></span>
+              <span class="pv-owe">−₹250</span>
+            </div>
+          </div>
+          <h2 class="display slide-title">See who owes whom</h2>
+          <p class="lead">Add an expense once; everyone’s balance updates on their own phone.</p>
+        </section>
+
+        <section class="slide" role="group" aria-roledescription="slide" aria-label="3 of {SLIDE_COUNT}">
+          <span class="big-ic" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5" /><circle cx="19" cy="5" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M7.3 11 16.7 6.1M7.3 13l9.4 4.9M19 7.5v9" /></svg>
+          </span>
+          <h2 class="display slide-title">Decentralized. Nothing to shut down.</h2>
+          <p class="lead">Groups sync phone to phone through public <b>Nostr</b> relays. There’s no SliceWyse server, no account to create with a company, and no one owns your data.</p>
+        </section>
+
+        <section class="slide" role="group" aria-roledescription="slide" aria-label="4 of {SLIDE_COUNT}">
+          <span class="big-ic" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          </span>
+          <h2 class="display slide-title">End-to-end encrypted</h2>
+          <p class="lead">Only people in a group can read it. Relays just pass along scrambled data. Built on <b>MLS</b>, the open standard for group encryption.</p>
+        </section>
+
+        <section class="slide" role="group" aria-roledescription="slide" aria-label="5 of {SLIDE_COUNT}">
+          <span class="big-ic" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.7 7 7.8c0 4.7 10 2.4 10 7.4 0 2.2-2.2 3.3-5 3.3s-5-1.2-5-3.1" /></svg>
+          </span>
+          <h2 class="display slide-title">Split any way, settle with UPI</h2>
+          <p class="lead">Equal, exact, percentages or shares, in any currency. Pay back in one tap with UPI or a payment link.</p>
+        </section>
+
+        <section class="slide" role="group" aria-roledescription="slide" aria-label="6 of {SLIDE_COUNT}">
+          <span class="big-ic" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.3-9.3C1.4 8.3 3.6 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.3 4.3 6.7C19.5 16.4 12 21 12 21z" /></svg>
+          </span>
+          <h2 class="display slide-title">Works offline. Free forever.</h2>
+          <p class="lead">Add expenses anywhere; they sync when you’re back online. Open source, with no ads, no premium tier and no tracking.</p>
+          <footer class="v2-cap credits">
+            <p>
+              <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
+              <span aria-hidden="true">·</span>
+              <a href={PRIVACY_URL} target="_blank" rel="noopener">Privacy</a>
+              <span aria-hidden="true">·</span>
+              <span>v{APP_VERSION}</span>
+            </p>
+            <p>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
+          </footer>
+        </section>
       </div>
 
-      <!-- A small, static picture of the app so people see what it does before signing up. -->
-      <div class="preview" aria-hidden="true">
-        <div class="pv-head">
-          <span class="v2-tile t1 sq pv-tile">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16" /></svg>
-          </span>
-          <span class="pv-grow"><span class="pv-name">Goa trip</span><span class="pv-meta">4 friends · 12 expenses</span></span>
-          <span class="pv-faces">
-            <span class="pv-av a1">P</span><span class="pv-av a2">R</span><span class="pv-av a3">S</span>
-          </span>
-        </div>
-        <div class="pv-balance">
-          <span class="pv-meta">You’re owed</span>
-          <span class="display pv-amt">₹2,450</span>
-        </div>
-        <div class="pv-row">
-          <span class="pv-cat">🍤</span>
-          <span class="pv-grow"><span class="pv-item">Seafood dinner</span><span class="pv-meta">You paid ₹3,600</span></span>
-          <span class="pv-owed">+₹2,700</span>
-        </div>
-        <div class="pv-row">
-          <span class="pv-cat">🛵</span>
-          <span class="pv-grow"><span class="pv-item">Scooter rental</span><span class="pv-meta">Priya paid ₹1,000</span></span>
-          <span class="pv-owe">−₹250</span>
-        </div>
+      <div class="dots" role="group" aria-label="Choose slide">
+        {#each Array.from({ length: SLIDE_COUNT }, (_, i) => i) as i (i)}
+          <button
+            class="dot-btn"
+            type="button"
+            aria-label="Slide {i + 1} of {SLIDE_COUNT}"
+            aria-current={slide === i ? 'true' : undefined}
+            onclick={() => showSlide(i)}
+          ><span class="pip" class:on={slide === i}></span></button>
+        {/each}
       </div>
 
-      <ul class="features">
-        <li>
-          <span class="fi" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5" /><circle cx="19" cy="5" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M7.3 11 16.7 6.1M7.3 13l9.4 4.9M19 7.5v9" /></svg>
-          </span>
-          <span><b>Decentralized, nothing to shut down</b>Groups sync phone to phone through public Nostr relays. There’s no SliceWyse server and no one owns your data.</span>
-        </li>
-        <li>
-          <span class="fi" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-          </span>
-          <span><b>End-to-end encrypted</b>Only people in a group can read it. Relays just pass along scrambled data. Built on MLS, the open standard for group encryption.</span>
-        </li>
-        <li>
-          <span class="fi" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.7 7 7.8c0 4.7 10 2.4 10 7.4 0 2.2-2.2 3.3-5 3.3s-5-1.2-5-3.1" /></svg>
-          </span>
-          <span><b>Split any way, settle with UPI</b>Equal, exact, percentages or shares, in any currency. Pay back in one tap with UPI or a payment link.</span>
-        </li>
-        <li>
-          <span class="fi" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0" /><circle cx="12" cy="19" r="1" fill="currentColor" /></svg>
-          </span>
-          <span><b>Works offline, free forever</b>Add expenses anywhere; they sync when you’re back online. No ads, no premium tier, no tracking.</span>
-        </li>
-      </ul>
-
-      {#if invite}
-        <div class="invite" role="note">
-          <span class="v2-tile t2" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2" /></svg>
-          </span>
-          <p><b>{invite.invitedBy}</b> invited you to <b>{invite.groupName}</b>. Get started and you’ll join it next.</p>
-        </div>
-      {/if}
-
+      <!-- Always on screen: you never have to scroll to start. -->
       <div class="actions">
+        {#if invite}
+          <div class="invite" role="note">
+            <span class="v2-tile t2" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2" /></svg>
+            </span>
+            <p><b>{invite.invitedBy}</b> invited you to <b>{invite.groupName}</b>. Get started and you’ll join it next.</p>
+          </div>
+        {/if}
         <button class="v2-pill primary go" onclick={() => go('create')}>Get started</button>
         <button class="v2-pill quiet go" onclick={() => go('options')}>I have an account or a Nostr key</button>
         <p class="v2-cap fine">Takes 10 seconds. <b>No email or phone number.</b></p>
       </div>
-
-      <footer class="v2-cap credits">
-        <p>
-          <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
-          <span aria-hidden="true">·</span>
-          <a href={PRIVACY_URL} target="_blank" rel="noopener">Privacy</a>
-          <span aria-hidden="true">·</span>
-          <span>v{APP_VERSION}</span>
-        </p>
-        <p>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR_NAME}</a></p>
-      </footer>
     </main>
+
   {:else if stage === 'create'}
     <main class="page">
       <header class="v2-topbar">{@render back('welcome')}</header>
@@ -363,19 +409,48 @@
     padding: calc(12px + var(--safe-top)) 24px calc(32px + var(--safe-bottom));
     display: flex; flex-direction: column;
   }
-  .welcome { padding-top: calc(28px + var(--safe-top)); }
+  /* Welcome fits exactly one phone screen: slides swipe in the middle, the buttons stay put. */
+  .welcome {
+    height: 100dvh; flex: none; overflow: hidden;
+    padding: calc(20px + var(--safe-top)) 0 calc(16px + var(--safe-bottom));
+  }
+  .welcome .mark { padding: 0 24px; }
+  .carousel {
+    flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; outline: none;
+  }
+  .carousel::-webkit-scrollbar { display: none; }
+  .slide {
+    flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always;
+    padding: 8px 24px; display: flex; flex-direction: column; justify-content: center;
+    overflow-y: auto; scrollbar-width: none;
+  }
+  .slide::-webkit-scrollbar { display: none; }
+  .slide-title { font-size: 32px; line-height: 1.12; margin: 24px 0 0; color: var(--ink); }
+  .big-ic {
+    width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent-hover);
+  }
+  :global([data-theme='dark']) .big-ic { color: var(--accent); }
+  .dots { display: flex; justify-content: center; padding: 0 24px; }
+  .dot-btn { width: 28px; height: 28px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; border-radius: 14px; }
+  .pip { width: 8px; height: 8px; border-radius: 4px; background: var(--ink-3); opacity: 0.45; transition: width var(--t-std) var(--ease), opacity var(--t-std) var(--ease), background var(--t-std) var(--ease); }
+  .pip.on { width: 22px; opacity: 1; background: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { .pip { transition: none; } }
+  .welcome .actions { margin-top: 12px; padding: 0 24px; }
+  .welcome .invite { margin: 0; }
   .mark { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-variation-settings: var(--display-variation); font-size: 22px; color: var(--ink); }
   .logo { width: 38px; height: 38px; border-radius: 12px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
-  .hero { padding-top: 40px; }
   .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 6px 12px; border-radius: 999px;
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 6px 12px; border-radius: 999px;
     background: var(--accent-soft); color: var(--accent-hover); font-size: 13px; font-weight: 600;
   }
   :global([data-theme='dark']) .eyebrow { color: var(--accent); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
   .preview {
-    margin-top: 28px; padding: 16px; border-radius: var(--r-lg); background: var(--surface);
+    padding: 16px; border-radius: var(--r-lg); background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--card-border), var(--shadow);
   }
   .pv-head, .pv-row { display: flex; align-items: center; gap: 12px; }
@@ -401,13 +476,7 @@
   .pv-owed { color: var(--owed); }
   .pv-owe { color: var(--owe); }
 
-  .features { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
-  .features li { display: flex; gap: 14px; align-items: flex-start; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
-  .features b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
-  .fi { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-hover); }
-  :global([data-theme='dark']) .fi { color: var(--accent); }
-
-  .credits { margin-top: 32px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
+  .credits { margin-top: 24px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
   .credits p { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
   .credits a { color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 10px 2px; margin: -10px 0; }
   .heart { color: var(--accent); }
@@ -455,4 +524,15 @@
   .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  /* Short phones: tighten so the buttons never get pushed off-screen. Kept last so it wins. */
+  @media (max-height: 700px) {
+    .headline { font-size: 32px; }
+    .slide-title { font-size: 26px; margin-top: 16px; }
+    .big-ic { width: 56px; height: 56px; border-radius: 18px; }
+    .welcome .lead { font-size: 15px; margin-top: 10px; }
+    .welcome .go { height: 48px; }
+    .welcome .actions { gap: 8px; }
+    .preview { padding: 12px; }
+    .pv-row { padding-top: 8px; margin-top: 8px; }
+  }
 </style>
