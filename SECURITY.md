@@ -1,23 +1,24 @@
-# Security Policy & Threat Model — SliceWyse
+# Security
 
-Security and privacy are fundamental requirements of SliceWyse.
+## Reporting a vulnerability
 
-## Threat Model & Risk Mitigations
+Please **don't** open a public issue for a security problem. Instead, report it privately through GitHub: go to the repository's **Security** tab and choose **Report a vulnerability**.
 
-| Vulnerability Vector           | Severity | Applied Mitigation Strategy                                                                                                                                                         |
-| :----------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Relay Data Leakage**         | High     | All financial details (titles, amounts, participant allocations) are encrypted using NIP-44 v2 symmetric encryption before relay transmission. Relays only observe encrypted blobs. |
-| **Private Key Exposure**       | High     | Nostr secret keys (`nsec`) are isolated within `IdentityService`. Keys are stored locally in IndexedDB and never logged or exposed in memory globals.                               |
-| **Malicious Event Injection**  | High     | Cryptographic signature verification (`verifyEvent()`) is enforced on all incoming Nostr events before state ingestion.                                                             |
-| **Cross-Site Scripting (XSS)** | High     | Input sanitization using DOMPurify on user display names, group titles, and comments. Content Security Policy (CSP) forbids `eval()` and inline scripts.                            |
-| **Supply Chain Attacks**       | Medium   | Strict dependency audit (`npm audit clean`), 100% permissive open-source license governance (MIT / Apache-2.0 / ISC), and zero AGPL/GPL dependencies.                               |
+Include what you found, how to reproduce it, and what someone could do with it. You'll get a reply as soon as possible, and credit when it's fixed (unless you'd rather not).
 
-## Content Security Policy (CSP) Recommendations
+## What's in scope
 
-```http
-Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://relay.damus.io wss://nos.lol wss://relay.nostr.band; img-src 'self' data:;
-```
+Anything that could let someone:
 
-## Reporting a Security Vulnerability
+- read a group's expenses, names or payment details without being a member;
+- join, change or rename a group without a valid invite or membership;
+- get hold of someone's secret key or backup password;
+- make the app show wrong balances on someone else's phone.
 
-Please report security issues by opening a confidential security advisory on GitHub or contacting the maintainers directly. Do not report security vulnerabilities in public issue trackers.
+## How SliceWyse protects your data
+
+The design (MLS encryption via Marmot, how invites work, what relays can and can't see) is described in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). The privacy policy is in [public/privacy.html](public/privacy.html).
+
+## Supported versions
+
+Only the latest version, published at https://gandabherunda.dpdns.org/SliceWyse/, gets fixes.
