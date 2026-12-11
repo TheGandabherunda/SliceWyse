@@ -14,6 +14,8 @@ export class MemoryGroupStore implements GroupStore {
   groups = new Map<string, Group>();
   expenses = new Map<string, Expense>();
   settlements = new Map<string, Settlement>();
+  /** `${groupId}:${pubkey}` → how that person wants to be paid. */
+  paymentDetails = new Map<string, GroupEventPayload<'MEMBER_PAYMENT_DETAILS'>>();
   private seen = new Set<string>();
 
   private isMember(groupId: string, pubkey: string) {
@@ -39,6 +41,11 @@ export class MemoryGroupStore implements GroupStore {
         else for (const m of p.group.members) if (!g.members.some((x) => x.pubkey === m.pubkey)) g.members.push(m);
         for (const x of p.expenses) if (!this.expenses.has(x.id)) this.expenses.set(x.id, { ...x, isDeleted: x.isDeleted ?? false });
         for (const s of p.settlements) if (!this.settlements.has(s.id)) this.settlements.set(s.id, { ...s, isDeleted: s.isDeleted ?? false });
+        for (const d of p.paymentDetails ?? []) {
+          const key = `${groupId}:${d.pubkey}`;
+          const existing = this.paymentDetails.get(key);
+          if (!existing || existing.updatedAt < d.updatedAt) this.paymentDetails.set(key, { groupId, ...d });
+        }
         break;
       }
       case 'MEMBERSHIP_ADDED': {
@@ -55,6 +62,14 @@ export class MemoryGroupStore implements GroupStore {
       case 'SETTLEMENT_CREATED': {
         if (!this.isMember(groupId, e.author)) return 'wait';
         if (!this.settlements.has(e.payload.id)) this.settlements.set(e.payload.id, { ...e.payload, isDeleted: false });
+        break;
+      }
+      case 'MEMBER_PAYMENT_DETAILS': {
+        if (e.payload.pubkey !== e.author) return 'drop';
+        if (!this.isMember(groupId, e.author)) return 'wait';
+        const key = `${groupId}:${e.payload.pubkey}`;
+        const existing = this.paymentDetails.get(key);
+        if (!existing || existing.updatedAt < e.payload.updatedAt) this.paymentDetails.set(key, e.payload);
         break;
       }
       default:
@@ -87,6 +102,9 @@ export class MemoryGroupStore implements GroupStore {
       group: structuredClone(group),
       expenses: [...this.expenses.values()].filter((x) => x.groupId === groupId).map(({ isDeleted: _d, ...x }) => x),
       settlements: [...this.settlements.values()].filter((s) => s.groupId === groupId),
+      paymentDetails: [...this.paymentDetails.values()]
+        .filter((d) => d.groupId === groupId)
+        .map(({ pubkey, upiId, paymentLink, updatedAt }) => ({ pubkey, upiId, paymentLink, updatedAt })),
     };
   }
 

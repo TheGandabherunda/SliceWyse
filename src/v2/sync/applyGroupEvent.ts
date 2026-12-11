@@ -94,11 +94,28 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
           await settlements.saveSettlement(s.isDeleted ? EventReducer.reduceSettlementDelete(settlement, s) : settlement);
         }
       }
+      for (const d of p.paymentDetails) {
+        const existing = await db.payment_details.get([groupId, d.pubkey]);
+        if (!existing || existing.updatedAt < d.updatedAt) await db.payment_details.put({ groupId, ...d });
+      }
       break;
     }
     case 'INVITE_CREATED': {
       // Handled by the sync service (it keeps the invite to recognise join requests).
       changed = false;
+      break;
+    }
+    case 'MEMBER_PAYMENT_DETAILS': {
+      const p = event.payload;
+      // Only the person themself can say how they want to be paid.
+      if (p.pubkey !== event.author) return 'rejected';
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      const existing = await db.payment_details.get([groupId, p.pubkey]);
+      if (existing && existing.updatedAt >= p.updatedAt) {
+        changed = false;
+        break;
+      }
+      await db.payment_details.put({ groupId, pubkey: p.pubkey, upiId: p.upiId, paymentLink: p.paymentLink, updatedAt: p.updatedAt });
       break;
     }
     case 'GROUP_UPDATED': {

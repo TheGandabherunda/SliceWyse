@@ -9,6 +9,7 @@
   import InviteSheet from './components/InviteSheet.svelte';
   import NewGroupSheet from './components/NewGroupSheet.svelte';
   import Join from './screens/Join.svelte';
+  import You from './screens/You.svelte';
   import { loadGroup, loadGroupSummaries, type GroupData } from './data';
   import { onSyncChange, startSync } from '../sync/syncRuntime';
   import type { Tab } from './viewModel';
@@ -20,7 +21,9 @@
     onInstall?: () => void;
   }
 
-  let { me, myName, showInstall = false, onInstall }: Props = $props();
+  let { me, myName: initialName, showInstall = false, onInstall }: Props = $props();
+  // svelte-ignore state_referenced_locally
+  let myName = $state(initialName);
 
   type Route = { name: 'home' } | { name: 'group'; id: string } | { name: 'stats'; id: string };
 
@@ -154,10 +157,12 @@
 </script>
 
 <div class="v2-app">
-  {#if tab !== 'home'}
+  {#if tab === 'you'}
+    <You {me} {myName} onNameChanged={(n) => (myName = n)} />
+  {:else if tab !== 'home'}
     <main class="v2-page">
       <header class="v2-pagehead">
-        <h1 class="display v2-page-title">{tab === 'friends' ? 'Friends' : tab === 'activity' ? 'Activity' : 'You'}</h1>
+        <h1 class="display v2-page-title">{tab === 'friends' ? 'Friends' : 'Activity'}</h1>
       </header>
       <div class="v2-empty"><p>This screen is being rebuilt next.</p></div>
     </main>

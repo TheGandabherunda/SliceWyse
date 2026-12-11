@@ -33,6 +33,17 @@ export const GroupSnapshotPayloadSchema = z.object({
   settlements: z.array(SettlementCreatedPayloadSchema.extend({ isDeleted: z.boolean().default(false) })),
   /** Who this snapshot was sent for, and which invite they used (lets them clear "waiting to join"). */
   admitted: z.object({ pubkey: hex64, inviteHash: hex64 }).optional(),
+  /** How members want to be paid back, as shared so far. Each was set by that member. */
+  paymentDetails: z
+    .array(
+      z.object({
+        pubkey: hex64,
+        upiId: z.union([z.literal(''), z.string().regex(/^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/)]),
+        paymentLink: z.union([z.literal(''), z.string().url().startsWith('https://').max(300)]),
+        updatedAt: z.number().int().positive(),
+      }),
+    )
+    .default([]),
 });
 
 /**
@@ -50,6 +61,18 @@ export const InviteCreatedPayloadSchema = z.object({
   createdBy: hex64,
 });
 
+/**
+ * How someone wants to be paid back, shared only with the groups they're in.
+ * Empty strings mean "not shared". Only the person themself can set theirs.
+ */
+export const MemberPaymentDetailsPayloadSchema = z.object({
+  groupId: z.string().min(1),
+  pubkey: hex64,
+  upiId: z.union([z.literal(''), z.string().regex(/^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/)]),
+  paymentLink: z.union([z.literal(''), z.string().url().startsWith('https://').max(300)]),
+  updatedAt: z.number().int().positive(),
+});
+
 const schemas = {
   GROUP_CREATED: GroupCreatedPayloadSchema,
   GROUP_UPDATED: GroupUpdatedPayloadSchema,
@@ -62,10 +85,11 @@ const schemas = {
   SETTLEMENT_DELETED: SettlementDeletedPayloadSchema,
   GROUP_SNAPSHOT: GroupSnapshotPayloadSchema,
   INVITE_CREATED: InviteCreatedPayloadSchema,
+  MEMBER_PAYMENT_DETAILS: MemberPaymentDetailsPayloadSchema,
 } as const;
 
 /** Event types whose payload has no `type` field of its own. */
-const UNTYPED_PAYLOADS: ReadonlySet<GroupEventType> = new Set(['GROUP_SNAPSHOT', 'INVITE_CREATED']);
+const UNTYPED_PAYLOADS: ReadonlySet<GroupEventType> = new Set(['GROUP_SNAPSHOT', 'INVITE_CREATED', 'MEMBER_PAYMENT_DETAILS']);
 
 export type GroupEventType = keyof typeof schemas;
 export type GroupEventPayload<T extends GroupEventType> = z.output<(typeof schemas)[T]>;

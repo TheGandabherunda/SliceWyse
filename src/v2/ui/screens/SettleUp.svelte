@@ -3,7 +3,8 @@
   import { settleUp } from '../../sync/writes';
   import { nameIn, type GroupData } from '../data';
   import { sanitizeDecimal, plainNumber, currencySymbol } from '../expenseForm';
-  import { checkSettleAmount, splitTransfers } from '../settleUp';
+  import { checkSettleAmount, paymentMethods, splitTransfers, upiPayUrl, type PayeeDetails } from '../settleUp';
+  import { db } from '../../../infrastructure/db/SliceWyseDatabase';
   import { formatMoney, simplifiedTransfers, type Transfer } from '../viewModel';
 
   interface Props {
@@ -52,6 +53,23 @@
     if (check.over) return `More than owed by ${formatMoney(check.cents - selected.cents, selected.currency)}`;
     return 'Settles this in full';
   });
+
+  // How the person being paid has said they want to be paid (shared inside the group).
+  let payee = $state<PayeeDetails>({});
+  $effect(() => {
+    const to = selected && selected.from === me ? selected.to : null;
+    payee = {};
+    if (!to) return;
+    db.payment_details.get([data.group.id, to]).then((d) => {
+      if (selected?.to === to) payee = { upiId: d?.upiId || undefined, paymentLink: d?.paymentLink || undefined };
+    });
+  });
+  const methods = $derived(selected && selected.from === me ? paymentMethods(selected.currency, payee) : ['record']);
+  const upiUrl = $derived(
+    selected && check?.ok && methods.includes('upi') && payee.upiId
+      ? upiPayUrl({ upiId: payee.upiId, payeeName: realName(selected.to), cents: check.cents, note: `SliceWyse · ${data.group.name}` })
+      : null,
+  );
 
   async function record() {
     if (!selected || !check?.ok || saving) return;
@@ -169,10 +187,17 @@
       <p id="settle-note" class="v2-cap amount-note" class:err={!!saveError || (check && !check.ok)} role={saveError ? 'alert' : undefined}>
         {saveError || (check && !check.ok ? check.problem : amountNote)}
       </p>
-      <button class="v2-pill primary record" onclick={record} disabled={!check?.ok || saving}>
+      {#if upiUrl}
+        <a class="v2-pill primary record pay" href={upiUrl}>Pay {check?.ok ? formatMoney(check.cents, selected.currency) : ''} with UPI</a>
+      {:else if methods.includes('link') && payee.paymentLink}
+        <a class="v2-pill primary record pay" href={payee.paymentLink} target="_blank" rel="noopener noreferrer">Open {name(selected.to)}’s payment link</a>
+      {/if}
+      <button class="v2-pill record" class:primary={!upiUrl && !payee.paymentLink} class:quiet={!!upiUrl || !!payee.paymentLink} onclick={record} disabled={!check?.ok || saving}>
         {#if saving}<span class="spinner" aria-hidden="true"></span>Recording…{:else}{buttonLabel}{/if}
       </button>
-      <p class="v2-cap how">Pay them however you like (UPI, cash, bank transfer), then record it here.</p>
+      <p class="v2-cap how">
+        {#if upiUrl || payee.paymentLink}Pay first, then record it here so the group's balances update.{:else}Pay them however you like (UPI, cash, bank transfer), then record it here.{/if}
+      </p>
     </div>
   {/if}
 </div>
@@ -215,7 +240,10 @@
   .unit { color: var(--ink-3); font-size: 18px; }
   .amount-note { margin: 8px 2px 12px; min-height: 18px; text-align: right; }
   .amount-note.err { color: var(--owe); }
-  .record { width: 100%; height: 54px; border-radius: 27px; }
+  /* No colour fade: this button turns secondary as soon as the payee's UPI details load,
+     and a fade made that look like a flash (or a disabled button) on opening. */
+  .record { width: 100%; height: 54px; border-radius: 27px; transition: none; }
+  .pay { text-decoration: none; margin-bottom: 10px; }
   .record:disabled { opacity: 0.55; cursor: default; }
   .how { margin: 10px 2px 0; text-align: center; }
   .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }

@@ -5,6 +5,7 @@
 import { DexieGroupRepository } from '../../infrastructure/repositories/DexieGroupRepository';
 import { DexieExpenseRepository } from '../../infrastructure/repositories/DexieExpenseRepository';
 import { DexieSettlementRepository } from '../../infrastructure/repositories/DexieSettlementRepository';
+import { db } from '../../infrastructure/db/SliceWyseDatabase';
 import { applyGroupEvents } from './applyGroupEvent';
 import type { GroupStore } from './MarmotSync';
 import type { GroupEvent } from './GroupEvents';
@@ -26,9 +27,10 @@ export class DexieGroupStore implements GroupStore {
   async snapshot(groupId: string) {
     const group = await groups.getGroupById(groupId);
     if (!group) return null;
-    const [allExpenses, allSettlements] = await Promise.all([
+    const [allExpenses, allSettlements, details] = await Promise.all([
       expenses.getExpensesByGroupId(groupId),
       settlements.getSettlementsByGroupId(groupId),
+      db.payment_details.where('groupId').equals(groupId).toArray(),
     ]);
     return {
       groupId,
@@ -68,6 +70,7 @@ export class DexieGroupStore implements GroupStore {
         isDeleted: s.isDeleted,
         createdBy: s.createdBy,
       })),
+      paymentDetails: details.map(({ pubkey, upiId, paymentLink, updatedAt }) => ({ pubkey, upiId, paymentLink, updatedAt })),
     };
   }
 }

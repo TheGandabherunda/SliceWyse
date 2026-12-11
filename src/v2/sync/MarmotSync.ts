@@ -213,6 +213,26 @@ export class MarmotSync {
     return id;
   }
 
+  /**
+   * Shares how we want to be paid back (UPI ID and/or a payment link) with every group
+   * we're in. Empty values stop sharing. Returns how many groups were updated.
+   */
+  async sharePaymentDetails(details: { upiId: string; paymentLink: string }): Promise<number> {
+    const updatedAt = this.now();
+    let count = 0;
+    for (const groupId of (await this.client.groups.listIds()).map(asHexId)) {
+      await this.send(groupId, 'MEMBER_PAYMENT_DETAILS', {
+        groupId,
+        pubkey: this.pubkey,
+        upiId: details.upiId,
+        paymentLink: details.paymentLink,
+        updatedAt,
+      });
+      count++;
+    }
+    return count;
+  }
+
   // ---------------------------------------------------------------- invites
 
   /**

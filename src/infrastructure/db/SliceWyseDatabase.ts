@@ -94,6 +94,15 @@ export interface EventRecord {
   keyVersion?: number;
 }
 
+/** How a group member wants to be paid back (shared by them, inside the encrypted group). */
+export interface PaymentDetailsRecord {
+  groupId: string;
+  pubkey: string;
+  upiId: string;
+  paymentLink: string;
+  updatedAt: number;
+}
+
 export class SliceWyseDatabase extends Dexie {
   identities!: EntityTable<IdentityRecord, 'pubkey'>;
   groups!: EntityTable<GroupRecord, 'id'>;
@@ -103,6 +112,7 @@ export class SliceWyseDatabase extends Dexie {
   group_keys!: EntityTable<GroupKeyRecord, 'id'>;
   events!: EntityTable<EventRecord, 'id'>;
   sync_queue!: EntityTable<SyncQueueRecord, 'id'>;
+  payment_details!: Dexie.Table<PaymentDetailsRecord, [string, string]>;
 
   constructor() {
     super('SliceWyseDB');
@@ -118,6 +128,9 @@ export class SliceWyseDatabase extends Dexie {
     });
     this.version(3).stores({
       events: 'id, kind, pubkey, groupId, depth, keyVersion',
+    });
+    this.version(4).stores({
+      payment_details: '[groupId+pubkey], groupId',
     });
   }
 }
