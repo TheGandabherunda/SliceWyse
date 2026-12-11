@@ -12,6 +12,7 @@ const checks = [
   ['Inter font file in build', assets.some((f) => /^inter-latin-wght-normal.*\.woff2$/.test(f))],
   ['Inter latin-ext (₹) file in build', assets.some((f) => /^inter-latin-ext-wght-normal.*\.woff2$/.test(f))],
   ['fonts precached by service worker', /fraunces-latin-full-normal[^"']*\.woff2/.test(sw) && /inter-latin-wght-normal[^"']*\.woff2/.test(sw)],
+  ['only latin + latin-ext fonts precached', !/(greek|cyrillic|vietnamese)[^"']*\.woff2/.test(sw)],
   ['no Google Fonts / remote font URLs', !/fonts\.(googleapis|gstatic)\.com|fonts\.coollabs\.io/.test(css + sw)],
   ['Fraunces declared in CSS', css.includes("'Fraunces Variable'") || css.includes('"Fraunces Variable"')],
   ['heading weight 200', /--display-weight:\s*200;/.test(tokens)],

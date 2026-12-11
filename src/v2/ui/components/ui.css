@@ -1,0 +1,90 @@
+/* Shared v2 screen primitives. Loaded once from main.ts. */
+.v2-app {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.v2-app *, .v2-app *::before, .v2-app *::after { box-sizing: border-box; }
+.v2-app button { font: inherit; color: inherit; }
+.v2-app h1, .v2-app h2, .v2-app p { margin: 0; }
+
+.v2-page {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: calc(8px + var(--safe-top)) 20px calc(120px + var(--safe-bottom));
+}
+
+.v2-pagehead { display: flex; align-items: center; justify-content: space-between; min-height: 72px; gap: 12px; }
+.v2-page-title { font-size: 40px; line-height: 1.1; color: var(--ink); }
+.v2-topbar { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+.v2-icon-btn {
+  width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
+  display: grid; place-items: center; color: var(--ink); cursor: pointer;
+}
+.v2-icon-btn:hover { background: var(--surface-2); }
+
+.v2-pill {
+  flex: 1; height: 48px; padding: 0 16px; border: 0; border-radius: 24px;
+  font-size: 16px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background var(--t-micro) var(--ease);
+}
+.v2-pill.primary { background: var(--accent); color: var(--on-accent); }
+.v2-pill.primary:hover { background: var(--accent-hover); }
+.v2-pill.quiet { background: var(--surface-2); color: var(--ink); }
+.v2-pill.quiet:hover { background: var(--surface-3); }
+.v2-pill.icon { flex: none; width: 48px; padding: 0; }
+
+.v2-section-head { display: flex; align-items: center; justify-content: space-between; margin: 24px 4px 12px; }
+.v2-label { font-size: 15px; font-weight: 600; color: var(--ink); }
+.v2-link {
+  border: 0; background: none; cursor: pointer;
+  color: var(--accent-hover); font-size: 15px; font-weight: 600;
+  min-height: 44px; padding: 0 4px; margin: -12px -4px;
+}
+[data-theme='dark'] .v2-link { color: var(--accent); }
+.v2-cap { font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.v2-owed { color: var(--owed); }
+.v2-owe { color: var(--owe); }
+
+.v2-list {
+  background: var(--surface); border-radius: var(--r-lg);
+  box-shadow: inset 0 0 0 1px var(--card-border); overflow: hidden;
+}
+.v2-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 64px; width: 100%; border: 0; background: none; text-align: left; }
+.v2-row + .v2-row { border-top: 1px solid var(--rule); }
+.v2-row .grow { flex: 1; min-width: 0; }
+.v2-row .name { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-row .meta { font-size: 13px; color: var(--ink-3); }
+.v2-row .meta b { font-weight: 500; color: var(--ink-2); }
+.v2-row .amt { text-align: right; flex: none; }
+.v2-row .amt .v { font-size: 16px; font-weight: 600; }
+.v2-row .amt .l { font-size: 12px; font-weight: 500; }
+.v2-day { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 20px 4px 8px; }
+
+.v2-cat {
+  width: 40px; height: 40px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2);
+}
+.v2-tile { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.v2-tile.sq { border-radius: 14px; }
+.v2-tile.t1 { background: var(--tile1-bg); color: var(--tile1-fg); }
+.v2-tile.t2 { background: var(--tile2-bg); color: var(--tile2-fg); }
+.v2-tile.t3 { background: var(--tile3-bg); color: var(--tile3-fg); }
+.v2-tile.t4 { background: var(--tile4-bg); color: var(--tile4-fg); }
+
+.v2-empty {
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border);
+  padding: 32px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.v2-empty p { color: var(--ink-2); font-size: 15px; }
+
+.v2-app button:focus-visible, .v2-app a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .v2-pill { transition: none; } }

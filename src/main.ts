@@ -8,6 +8,14 @@ import { applyAppearance, loadAppearance, watchSystemScheme } from './v2/theme/a
 import App from './App.svelte';
 
 let appearance = loadAppearance();
+if (import.meta.env.DEV) {
+  // Dev only: ?theme=light|dark&palette=teal|terracotta to review screens without changing settings.
+  const q = new URLSearchParams(location.search);
+  const theme = q.get('theme');
+  const palette = q.get('palette');
+  if (theme === 'light' || theme === 'dark') appearance = { ...appearance, scheme: theme };
+  if (palette === 'teal' || palette === 'terracotta') appearance = { ...appearance, palette };
+}
 applyAppearance(appearance);
 watchSystemScheme(() => appearance);
 window.addEventListener('storage', (e) => {
@@ -16,6 +24,32 @@ window.addEventListener('storage', (e) => {
     applyAppearance(appearance);
   }
 });
+
+if (import.meta.env.DEV) {
+  // Dev only: show uncaught errors on screen so they are visible in screenshots and on phones without devtools.
+  const show = (msg: string) => {
+    let box = document.getElementById('dev-errors');
+    if (!box) {
+      box = document.createElement('pre');
+      box.id = 'dev-errors';
+      box.style.cssText =
+        'position:fixed;left:8px;right:8px;top:8px;z-index:99999;max-height:60vh;overflow:auto;margin:0;padding:10px;' +
+        'background:#3a0d0d;color:#ffd7d0;font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;border-radius:8px';
+      document.body.appendChild(box);
+    }
+    box.textContent += msg + '\n\n';
+  };
+  window.addEventListener('error', (e) => show(`Error: ${e.message}\n${(e.error as Error)?.stack ?? ''}`));
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason as Error;
+    show(`Unhandled: ${r?.message ?? String(r)}\n${r?.stack ?? ''}`);
+  });
+}
+
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
+  const { loadDemoData } = await import('./v2/dev/demoData');
+  await loadDemoData();
+}
 
 const app = mount(App, {
   target: document.getElementById('app')!,

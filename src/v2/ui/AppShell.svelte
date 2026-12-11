@@ -1,0 +1,233 @@
+<script lang="ts">
+  import './components/ui.css';
+  import Dock from './components/Dock.svelte';
+  import Home from './screens/Home.svelte';
+  import Group from './screens/Group.svelte';
+  import Stats from './screens/Stats.svelte';
+  import AddExpenseModal from '../../ui/components/AddExpenseModal.svelte';
+  import SettleUpModal from '../../ui/components/SettleUpModal.svelte';
+  import InviteMemberModal from '../../ui/components/InviteMemberModal.svelte';
+  import CreateGroupModal from '../../ui/components/CreateGroupModal.svelte';
+  import { loadGroup, loadGroupSummaries, type GroupData } from './data';
+  import type { Tab } from './viewModel';
+
+  interface Props {
+    me: string;
+    myName: string;
+    showInstall?: boolean;
+    onInstall?: () => void;
+  }
+
+  let { me, myName, showInstall = false, onInstall }: Props = $props();
+
+  type Route = { name: 'home' } | { name: 'group'; id: string } | { name: 'stats'; id: string };
+
+  let route = $state<Route>({ name: 'home' });
+  let tab = $state<Tab>('home');
+  let refreshKey = $state(0);
+  let groupData = $state<GroupData | null>(null);
+  let groupMissing = $state(false);
+
+  // Dialogs (existing v1 dialogs until their redesign lands)
+  let addOpen = $state(false);
+  let settleOpen = $state(false);
+  let inviteOpen = $state(false);
+  let createOpen = $state(false);
+  let pickGroupFor = $state<null | 'add' | 'settle'>(null);
+  let pickOptions = $state<Array<{ id: string; name: string }>>([]);
+
+  const currentGroupId = $derived(route.name === 'home' ? null : route.id);
+
+  async function refreshGroup() {
+    if (!currentGroupId) return;
+    const data = await loadGroup(currentGroupId);
+    groupMissing = data === null;
+    groupData = data;
+  }
+
+  $effect(() => {
+    void currentGroupId;
+    groupData = null;
+    groupMissing = false;
+    refreshGroup();
+  });
+
+  function afterChange() {
+    refreshKey++;
+    refreshGroup();
+  }
+
+  /** Screens live in the address (#/g/<id>, #/g/<id>/stats) so the phone's back button works. */
+  function routeFromHash(hash: string): Route {
+    const m = /^#\/g\/([^/?]+)(\/stats)?$/.exec(hash);
+    if (!m) return { name: 'home' };
+    const id = decodeURIComponent(m[1]!);
+    return m[2] ? { name: 'stats', id } : { name: 'group', id };
+  }
+
+  function hashFor(r: Route): string {
+    if (r.name === 'home') return '';
+    return `#/g/${encodeURIComponent(r.id)}${r.name === 'stats' ? '/stats' : ''}`;
+  }
+
+  function go(next: Route) {
+    const target = hashFor(next);
+    if (location.hash !== target) {
+      if (target) location.hash = target;
+      else history.pushState(null, '', location.pathname + location.search);
+    }
+    route = next;
+    window.scrollTo({ top: 0 });
+  }
+
+  $effect(() => {
+    const sync = () => {
+      if (location.hash.startsWith('#/join')) return;
+      route = routeFromHash(location.hash);
+      tab = 'home';
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    };
+  });
+
+  /** Add/settle from Home needs a group: use the only one, or ask which. */
+  async function needGroup(kind: 'add' | 'settle') {
+    if (currentGroupId) {
+      if (kind === 'add') addOpen = true;
+      else settleOpen = true;
+      return;
+    }
+    const groups = (await loadGroupSummaries(me)).map((s) => ({ id: s.group.id, name: s.group.name }));
+    if (groups.length === 0) {
+      createOpen = true;
+      return;
+    }
+    if (groups.length === 1) {
+      go({ name: 'group', id: groups[0]!.id });
+      if (kind === 'add') addOpen = true;
+      else settleOpen = true;
+      return;
+    }
+    pickOptions = groups;
+    pickGroupFor = kind;
+  }
+
+  function picked(id: string) {
+    const kind = pickGroupFor;
+    pickGroupFor = null;
+    go({ name: 'group', id });
+    if (kind === 'add') addOpen = true;
+    else if (kind === 'settle') settleOpen = true;
+  }
+
+  function navigate(next: Tab) {
+    tab = next;
+    if (next === 'home') go({ name: 'home' });
+  }
+</script>
+
+<div class="v2-app">
+  {#if tab !== 'home'}
+    <main class="v2-page">
+      <header class="v2-pagehead">
+        <h1 class="display v2-page-title">{tab === 'friends' ? 'Friends' : tab === 'activity' ? 'Activity' : 'You'}</h1>
+      </header>
+      <div class="v2-empty"><p>This screen is being rebuilt next.</p></div>
+    </main>
+  {:else if route.name === 'home'}
+    <Home
+      {me}
+      {myName}
+      {refreshKey}
+      {showInstall}
+      {onInstall}
+      onOpenGroup={(id) => go({ name: 'group', id })}
+      onCreateGroup={() => (createOpen = true)}
+      onSettleUp={() => needGroup('settle')}
+      onProfile={() => navigate('you')}
+    />
+  {:else if groupMissing}
+    <main class="v2-page">
+      <div class="v2-empty" style="margin-top:72px">
+        <p>This group isn't on this device.</p>
+        <button class="v2-pill quiet" style="flex:none" onclick={() => go({ name: 'home' })}>Back to Home</button>
+      </div>
+    </main>
+  {:else if groupData && route.name === 'group'}
+    <Group
+      {me}
+      data={groupData}
+      onBack={() => go({ name: 'home' })}
+      onSettleUp={() => (settleOpen = true)}
+      onStats={() => go({ name: 'stats', id: route.name === 'group' ? route.id : '' })}
+      onInvite={() => (inviteOpen = true)}
+    />
+  {:else if groupData && route.name === 'stats'}
+    <Stats {me} data={groupData} onBack={() => go({ name: 'group', id: route.name === 'stats' ? route.id : '' })} />
+  {:else}
+    <main class="v2-page" aria-busy="true" aria-label="Loading group">
+      <div class="v2-topbar"></div>
+      <div class="skel title"></div>
+      <div class="skel card"></div>
+      <div class="skel list"></div>
+    </main>
+  {/if}
+
+  <Dock
+    active={tab}
+    onNavigate={navigate}
+    onAdd={() => needGroup('add')}
+    addLabel={groupData && route.name !== 'home' ? `Add expense to ${groupData.group.name}` : 'Add expense'}
+  />
+
+  {#if pickGroupFor}
+    <div class="scrim" role="presentation" onclick={() => (pickGroupFor = null)}></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a group">
+      <h2 class="v2-label">{pickGroupFor === 'add' ? 'Add an expense to…' : 'Settle up in…'}</h2>
+      <div class="v2-list" style="margin-top:12px">
+        {#each pickOptions as g (g.id)}
+          <button class="v2-row" onclick={() => picked(g.id)}><span class="grow name">{g.name}</span></button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if groupData}
+    <AddExpenseModal
+      isOpen={addOpen}
+      groupId={groupData.group.id}
+      currency={groupData.group.currency}
+      members={groupData.group.members}
+      onClose={() => (addOpen = false)}
+      onAdded={afterChange}
+    />
+    <SettleUpModal
+      isOpen={settleOpen}
+      groupId={groupData.group.id}
+      currency={groupData.group.currency}
+      members={groupData.group.members}
+      onClose={() => (settleOpen = false)}
+      onSettled={afterChange}
+    />
+    <InviteMemberModal isOpen={inviteOpen} groupId={groupData.group.id} onClose={() => (inviteOpen = false)} />
+  {/if}
+  <CreateGroupModal isOpen={createOpen} onClose={() => (createOpen = false)} onCreated={afterChange} />
+</div>
+
+<style>
+  .skel { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border); }
+  .skel.title { height: 44px; width: 70%; margin-top: 2px; border-radius: 12px; }
+  .skel.card { height: 200px; margin-top: 54px; }
+  .skel.list { height: 200px; margin-top: 44px; }
+  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 40; }
+  .sheet {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 41;
+    width: min(100%, 600px); background: var(--surface); border-radius: 28px 28px 0 0;
+    padding: 20px 20px calc(28px + var(--safe-bottom));
+  }
+</style>

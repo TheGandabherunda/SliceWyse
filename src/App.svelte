@@ -2,12 +2,12 @@
   import { onMount } from 'svelte';
   import { identityService } from './infrastructure/identity/IdentityService';
   import Onboarding from './ui/routes/Onboarding.svelte';
-  import Dashboard from './ui/routes/Dashboard.svelte';
-  import GroupDetail from './ui/routes/GroupDetail.svelte';
+  import AppShell from './v2/ui/AppShell.svelte';
   import JoinGroupModal from './ui/components/JoinGroupModal.svelte';
 
   let hasIdentity = $state<boolean | null>(null);
-  let selectedGroupId = $state<string | null>(null);
+  let me = $state<{ pubkey: string; name: string } | null>(null);
+  let shellKey = $state(0);
 
   let joinParams = $state<{ groupId: string; invKeyHex: string } | null>(null);
 
@@ -29,6 +29,7 @@
   async function checkIdentity() {
     const identity = await identityService.getCurrentIdentity();
     hasIdentity = Boolean(identity);
+    me = identity ? { pubkey: identity.pubkey, name: identity.displayName } : null;
   }
 
   onMount(() => {
@@ -41,10 +42,10 @@
     };
   });
 
-  function handleJoined(groupId: string) {
+  function handleJoined(_groupId: string) {
     joinParams = null;
     window.location.hash = '';
-    selectedGroupId = groupId;
+    shellKey++;
   }
 
   function handleCancelJoin() {
@@ -59,12 +60,10 @@
   </div>
 {:else if !hasIdentity}
   <Onboarding onComplete={checkIdentity} />
-{:else}
-  {#if selectedGroupId}
-    <GroupDetail groupId={selectedGroupId} onBack={() => (selectedGroupId = null)} />
-  {:else}
-    <Dashboard onSelectGroup={(id) => (selectedGroupId = id)} />
-  {/if}
+{:else if me}
+  {#key shellKey}
+    <AppShell me={me.pubkey} myName={me.name} />
+  {/key}
 
   {#if joinParams}
     <JoinGroupModal
