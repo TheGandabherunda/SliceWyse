@@ -1,4 +1,6 @@
 import { mount } from 'svelte';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/fraunces/full.css';
 import './app.css';
 import './ui/styles/tokens.css';
 import './v2/theme/tokens.css';

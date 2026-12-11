@@ -37,6 +37,8 @@
     "ws": "^8.23.2"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
     "@hpke/chacha20poly1305": "^1.8.0",
     "@hpke/dhkem-x448": "^1.8.0",
     "@hpke/hybridkem-x-wing": "^0.7.0",

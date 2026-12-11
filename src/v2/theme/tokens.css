@@ -125,8 +125,11 @@
 }
 
 :root {
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  /* Fraunces: extra light, fully soft, wonky alternates off (WONK defaults to 1 in the font). */
+  --display-weight: 200;
+  --display-variation: 'SOFT' 100, 'WONK' 0;
   --r-sm: 8px;
   --r-md: 14px;
   --r-lg: 22px;
@@ -135,4 +138,14 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Headings and large figures (balances, amounts) — Fraunces. */
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-variation-settings: var(--display-variation);
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
 }
