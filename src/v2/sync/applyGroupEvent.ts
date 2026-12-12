@@ -10,6 +10,7 @@
  * - an existing expense or settlement is never re-created over its id;
  * - a later GROUP_CREATED cannot rewrite the group;
  * - any member can rename the group, and the most recent rename wins;
+ * - members change only their own name, and their most recent change wins;
  * - when two members edit the same expense at once, every phone keeps the same edit;
  *   a delete always wins over edits.
  * Marmot has already checked that the sender is in the encrypted group before this runs.
@@ -84,6 +85,24 @@ async function currentEditKey(expenseId: string, groupId: string, version: numbe
       }
     });
   return best;
+}
+
+/** Time of the newest name change this phone has applied for one member of a group. */
+async function lastProfileUpdateAt(groupId: string, pubkey: string): Promise<number> {
+  let latest = 0;
+  await db.events
+    .where('groupId')
+    .equals(groupId)
+    .each((row) => {
+      if (row.pubkey !== pubkey) return;
+      try {
+        const e = JSON.parse(row.rawEvent) as { type?: string; payload?: { updatedAt?: number } };
+        if (e.type === 'MEMBER_PROFILE_UPDATED' && typeof e.payload?.updatedAt === 'number') latest = Math.max(latest, e.payload.updatedAt);
+      } catch {
+        /* not one of ours */
+      }
+    });
+  return latest;
 }
 
 async function alreadyApplied(eventId: string): Promise<boolean> {
@@ -169,6 +188,18 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
         break;
       }
       await db.payment_details.put({ groupId, pubkey: p.pubkey, upiId: p.upiId, paymentLink: p.paymentLink, updatedAt: p.updatedAt });
+      break;
+    }
+    case 'MEMBER_PROFILE_UPDATED': {
+      const p = event.payload;
+      // Only the person themself can change their name, and the newest change wins.
+      if (p.pubkey !== event.author) return 'rejected';
+      if (!current || !isMember(current, event.author)) return 'waiting';
+      if (p.updatedAt <= (await lastProfileUpdateAt(groupId, p.pubkey))) {
+        changed = false;
+        break;
+      }
+      await db.members.where('[groupId+pubkey]').equals([groupId, p.pubkey]).modify({ displayName: p.displayName.trim() });
       break;
     }
     case 'GROUP_UPDATED': {

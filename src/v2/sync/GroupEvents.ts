@@ -73,6 +73,14 @@ export const MemberPaymentDetailsPayloadSchema = z.object({
   updatedAt: z.number().int().positive(),
 });
 
+/** A member changed their own name; the newest change wins. Only the person themself can send it. */
+export const MemberProfileUpdatedPayloadSchema = z.object({
+  groupId: z.string().min(1),
+  pubkey: hex64,
+  displayName: z.string().trim().min(1).max(40),
+  updatedAt: z.number().int().positive(),
+});
+
 const schemas = {
   GROUP_CREATED: GroupCreatedPayloadSchema,
   GROUP_UPDATED: GroupUpdatedPayloadSchema,
@@ -86,10 +94,16 @@ const schemas = {
   GROUP_SNAPSHOT: GroupSnapshotPayloadSchema,
   INVITE_CREATED: InviteCreatedPayloadSchema,
   MEMBER_PAYMENT_DETAILS: MemberPaymentDetailsPayloadSchema,
+  MEMBER_PROFILE_UPDATED: MemberProfileUpdatedPayloadSchema,
 } as const;
 
 /** Event types whose payload has no `type` field of its own. */
-const UNTYPED_PAYLOADS: ReadonlySet<GroupEventType> = new Set(['GROUP_SNAPSHOT', 'INVITE_CREATED', 'MEMBER_PAYMENT_DETAILS']);
+const UNTYPED_PAYLOADS: ReadonlySet<GroupEventType> = new Set([
+  'GROUP_SNAPSHOT',
+  'INVITE_CREATED',
+  'MEMBER_PAYMENT_DETAILS',
+  'MEMBER_PROFILE_UPDATED',
+]);
 
 export type GroupEventType = keyof typeof schemas;
 export type GroupEventPayload<T extends GroupEventType> = z.output<(typeof schemas)[T]>;

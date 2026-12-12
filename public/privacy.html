@@ -46,7 +46,7 @@
 <main>
   <a class="back" href="./">← Back to SliceWyse</a>
   <h1>Privacy policy</h1>
-  <p class="meta">Last updated 11 December 2026</p>
+  <p class="meta">Last updated 12 December 2026</p>
 
   <div class="card">
     <p><b>The short version:</b> SliceWyse has no servers, no accounts and no tracking. Your groups are end-to-end encrypted on your phone before anything is sent, so only the people in a group can read its expenses. Nobody running SliceWyse can see your data, because there's nowhere for us to see it.</p>
@@ -64,14 +64,15 @@
     <li><b>Your groups</b>: names, members, expenses, settlements and balances, plus the encryption state needed to read them.</li>
     <li><b>Your settings</b>: your name, appearance, and your UPI ID or payment link.</li>
   </ul>
-  <p>This is kept in your browser's storage for this site. Clearing the site's data, or uninstalling the app, deletes it. Make an encrypted backup from the <b>You</b> screen if you want to move to another phone.</p>
+  <p>This is kept in your browser's storage for this site. Clearing the site's data, or uninstalling the app, deletes it. Make an encrypted backup in <b>Settings</b> if you want to move to another phone.</p>
 
   <h2>What is shared, and with whom</h2>
   <p>To sync groups between phones, SliceWyse sends messages through <b>Nostr relays</b>: independent public servers run by other people (by default <code>nos.lol</code>, <code>relay.primal.net</code> and <code>offchain.pub</code>). Relays are not operated by SliceWyse.</p>
   <ul>
     <li><b>Group contents are end-to-end encrypted</b> with MLS (the Marmot protocol). Expenses, amounts, the group name, members' names and any UPI ID or payment link you choose to share are readable only by the group's members.</li>
     <li><b>Invites</b> are encrypted with a secret that lives only in the invite link. Anyone you give the link to can ask to join, so share it only with people you mean to invite.</li>
-    <li><b>What relays can see:</b> your public Nostr key (a random-looking ID, not your name), when you send messages and how big they are, which encrypted group a message belongs to, and, like any website, your IP address. They cannot read what's inside.</li>
+    <li><b>What relays can see:</b> your public Nostr key (a random-looking ID), when you send messages and how big they are, which encrypted group a message belongs to, and, like any website, your IP address. They cannot read what's inside.</li>
+    <li><b>Your public Nostr profile:</b> when you change your name in SliceWyse, it's also saved to your public Nostr profile (on <code>purplepag.es</code> and the relays above), so other Nostr apps show it too. This name is public. Nothing else from SliceWyse is added to your profile, and anything already in it is kept as it was.</li>
     <li><b>Group members</b> see what you add to the group, your display name, and your UPI ID or payment link if you've added one.</li>
   </ul>
   <p>Messages on relays may be kept by the relay operators according to their own policies. Because they are encrypted, they're unreadable without the group's keys.</p>
@@ -87,8 +88,8 @@
 
   <h2>Your choices</h2>
   <ul>
-    <li>You can delete everything SliceWyse keeps on your phone at any time by clearing this site's data in your browser or uninstalling the app.</li>
-    <li>You decide what to share: your UPI ID or payment link is optional, and your display name can be anything.</li>
+    <li>You can delete everything SliceWyse keeps on your phone at any time with <b>Settings → Sign out</b>, by clearing this site's data in your browser, or by uninstalling the app.</li>
+    <li>You decide what to share: your UPI ID or payment link is optional, and your display name can be anything, including a nickname, since it becomes part of your public Nostr profile.</li>
     <li>Because nothing is stored on our side, there's nothing for us to export or delete on request. Encrypted messages already on public relays can't be recalled by anyone, but they remain unreadable.</li>
   </ul>
 

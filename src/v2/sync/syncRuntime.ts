@@ -20,7 +20,13 @@ let sync: MarmotSync | null = null;
 let starting: Promise<MarmotSync | null> | null = null;
 let status: SyncStatus = 'off';
 let timer: ReturnType<typeof setInterval> | null = null;
+let openDb: MarmotDatabase | null = null;
 const listeners = new Set<Listener>();
+const onVisible = () => {
+  if (document.visibilityState === 'visible') void syncNow();
+};
+const onOnline = () => void syncNow();
+const onOffline = () => setStatus('offline');
 
 function setStatus(next: SyncStatus, last?: TickResult) {
   status = next;
@@ -95,6 +101,7 @@ async function start(): Promise<MarmotSync | null> {
   setStatus('starting');
   const relays = relaysToUse();
   const marmotDb = new MarmotDatabase(`slicewyse-marmot-${identity.pubkey}`);
+  openDb = marmotDb;
   sync = new MarmotSync({
     signer,
     pubkey: identity.pubkey,
@@ -110,17 +117,22 @@ async function start(): Promise<MarmotSync | null> {
   sync.ensureReachable().catch((e) => console.warn('SliceWyse: could not publish joining details yet', e));
   void syncNow();
   timer = setInterval(() => void syncNow(), 15_000);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void syncNow();
-  });
-  window.addEventListener('online', () => void syncNow());
-  window.addEventListener('offline', () => setStatus('offline'));
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onOnline);
+  window.addEventListener('offline', onOffline);
   return sync;
 }
 
+/** Stops syncing and closes this account's encrypted store (so it can be deleted on sign-out). */
 export function stopSync(): void {
   if (timer) clearInterval(timer);
   timer = null;
+  document.removeEventListener('visibilitychange', onVisible);
+  window.removeEventListener('online', onOnline);
+  window.removeEventListener('offline', onOffline);
   sync = null;
+  starting = null;
+  openDb?.close();
+  openDb = null;
   setStatus('off');
 }

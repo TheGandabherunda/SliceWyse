@@ -15,12 +15,15 @@
   interface Props {
     /** Called once an account exists on this device. */
     onDone: () => void;
+    /** Opens straight on the restore form (from Settings → Restore from backup). */
+    start?: 'welcome' | 'restore';
   }
 
-  let { onDone }: Props = $props();
+  let { onDone, start = 'welcome' }: Props = $props();
 
   type Stage = 'welcome' | 'create' | 'options' | 'restore' | 'signer' | 'extension' | 'key';
-  let stage = $state<Stage>('welcome');
+  // svelte-ignore state_referenced_locally
+  let stage = $state<Stage>(start);
 
   /** Opened from an invite link before having an account: say so, and carry on to it afterwards. */
   const invite = (() => {

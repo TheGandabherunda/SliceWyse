@@ -1,4 +1,7 @@
 /* Shared v2 screen primitives. Loaded once from main.ts. */
+
+/* Black theme: bottom sheets would melt into the black backdrop without a top edge. */
+:root[data-black] .sheet { box-shadow: inset 0 1px 0 var(--sheet-edge); }
 .v2-app {
   min-height: 100dvh;
   background: var(--bg);

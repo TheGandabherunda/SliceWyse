@@ -141,7 +141,26 @@
   --chrome: #0a0d10;
 }
 
+/* Black (OLED): dark mode with true-black page and near-black cards, both palettes.
+   Shadows don't show on black, so edges carry the separation. */
+:root[data-theme='dark'][data-black] {
+  --bg: #000000;
+  --surface: #121212;
+  --surface-2: #1d1d1d;
+  --surface-3: #2c2c2c;
+  --rule: #2a2a2a;
+  --card-border: #262626;
+  --nav-bg: #121212;
+  --shadow: 0 0 0 1px #262626;
+  --tile4-bg: #1d1d1d;
+  --chrome: #000000;
+  --scrim: rgba(0, 0, 0, 0.78);
+  --sheet-edge: #2e2e2e;
+}
+
 :root {
+  --scrim: rgba(20, 16, 10, 0.45);
+  --sheet-edge: transparent;
   --font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   /* Fraunces: extra light, fully soft, wonky alternates off (WONK defaults to 1 in the font). */

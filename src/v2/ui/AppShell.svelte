@@ -12,6 +12,7 @@
   import RenameGroupSheet from './components/RenameGroupSheet.svelte';
   import Join from './screens/Join.svelte';
   import You from './screens/You.svelte';
+  import Settings from './screens/Settings.svelte';
   import Activity from './screens/Activity.svelte';
   import Friends from './screens/Friends.svelte';
   import SettleFriend from './screens/SettleFriend.svelte';
@@ -24,9 +25,11 @@
   interface Props {
     me: string;
     myName: string;
+    onSignedOut: (then: 'welcome' | 'restore') => void;
   }
 
-  let { me, myName: initialName }: Props = $props();
+  let { me, myName: initialName, onSignedOut }: Props = $props();
+  let settingsOpen = $state(false);
   // svelte-ignore state_referenced_locally
   let myName = $state(initialName);
 
@@ -190,6 +193,7 @@
       activityDot = false;
     }
     tab = next;
+    settingsOpen = false;
     if (next === 'home') go({ name: 'home' });
   }
 
@@ -201,8 +205,10 @@
 </script>
 
 <div class="v2-app">
-  {#if tab === 'you'}
-    <You {me} {myName} onNameChanged={(n) => (myName = n)} />
+  {#if tab === 'you' && settingsOpen}
+    <Settings {me} onBack={() => (settingsOpen = false)} {onSignedOut} />
+  {:else if tab === 'you'}
+    <You {me} {myName} onNameChanged={(n) => (myName = n)} onOpenSettings={() => (settingsOpen = true)} />
   {:else if tab === 'activity'}
     <Activity {me} {refreshKey} {seenAt} onOpenGroup={openFromTab} />
   {:else if tab === 'friends'}
@@ -387,7 +393,7 @@
   .skel.title { height: 44px; width: 70%; margin-top: 2px; border-radius: 12px; }
   .skel.card { height: 200px; margin-top: 54px; }
   .skel.list { height: 200px; margin-top: 44px; }
-  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 40; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; }
   .sheet {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 41;
     width: min(100%, 600px); background: var(--surface); border-radius: 28px 28px 0 0;

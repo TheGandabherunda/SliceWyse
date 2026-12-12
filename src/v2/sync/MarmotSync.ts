@@ -312,6 +312,21 @@ export class MarmotSync {
     return count;
   }
 
+  /**
+   * Tells every group we're in that our name changed. Also used for new join requests from
+   * now on. Changes that can't be sent yet wait in the outbox. Returns how many groups.
+   */
+  async shareDisplayName(displayName: string): Promise<number> {
+    this.opts.displayName = displayName;
+    const updatedAt = this.now();
+    let count = 0;
+    for (const groupId of (await this.client.groups.listIds()).map(asHexId)) {
+      await this.send(groupId, 'MEMBER_PROFILE_UPDATED', { groupId, pubkey: this.pubkey, displayName, updatedAt });
+      count++;
+    }
+    return count;
+  }
+
   // ---------------------------------------------------------------- invites
 
   /**
