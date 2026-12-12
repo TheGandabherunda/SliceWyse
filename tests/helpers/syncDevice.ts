@@ -35,6 +35,21 @@ function hidingNetwork(relay: FakeRelay, hidden: Set<string>) {
   } as typeof base;
 }
 
+/** The shared relay as a phone sees it, with a switch that cuts it off (airplane mode). */
+function switchableNetwork(base: ReturnType<typeof fakeNetwork>, offline: { value: boolean }) {
+  return {
+    ...base,
+    async publish(relays: string[], event: unknown) {
+      if (offline.value) return Object.fromEntries(relays.map((r) => [r, { from: r, ok: false, message: 'offline' }]));
+      return base.publish(relays, event as never);
+    },
+    async request(relays: string[], filters: unknown) {
+      if (offline.value) return [];
+      return base.request(relays, filters as never);
+    },
+  } as typeof base;
+}
+
 /**
  * Shared test clock for every simulated phone. Move it forward to let members whose turn to
  * let a newcomer in comes later (see ADMIT_TURN_MS) act. Only ever moves forward.
@@ -47,7 +62,7 @@ export function advanceClock(ms: number): void {
 export function makeDevice(
   relay: FakeRelay,
   name: string,
-  opts: { persistent?: boolean; secretKeyHex?: string; hidden?: Set<string> } = {},
+  opts: { persistent?: boolean; secretKeyHex?: string; hidden?: Set<string>; offline?: { value: boolean } } = {},
 ): Device {
   const secretKeyHex = opts.secretKeyHex ?? bytesToHex(generateSecretKey());
   const pubkey = getPublicKey(hexToBytes(secretKeyHex));
@@ -67,7 +82,11 @@ export function makeDevice(
       signer: localSigner(secretKeyHex),
       pubkey,
       displayName: name,
-      network: opts.hidden ? hidingNetwork(relay, opts.hidden) : fakeNetwork(relay),
+      network: opts.offline
+        ? switchableNetwork(fakeNetwork(relay), opts.offline)
+        : opts.hidden
+          ? hidingNetwork(relay, opts.hidden)
+          : fakeNetwork(relay),
       relays: [TEST_RELAY],
       clientId,
       stores: db ? (marmotStores(db) as unknown as MarmotStores) : memoryStores,

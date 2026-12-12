@@ -29,6 +29,8 @@ import type { AccountSigner } from './signers';
 import {
   decodeGroupEvent,
   groupEventIntent,
+  resendIntent,
+  type GroupEventRumor,
   type GroupEvent,
   type GroupEventInput,
   type GroupEventPayload,
@@ -36,6 +38,13 @@ import {
 } from './GroupEvents';
 import { INVITE_TTL_MS, inviteFragment, inviteKeys, newInviteSecret, type InviteLinkData } from './invites';
 import type { GenericKeyValueStore } from '@internet-privacy/marmot-ts';
+
+/** Changes made on this phone, kept until a relay has accepted them. */
+const OUTBOX_KEY = 'outbox';
+interface OutboxItem {
+  groupId: string;
+  rumor: GroupEventRumor;
+}
 
 /** Join requests: addressable, so a person's latest request for an invite replaces older ones. */
 export const JOIN_REQUEST_KIND = 30519;
@@ -236,13 +245,51 @@ export class MarmotSync {
     return groupId;
   }
 
-  /** Sends one SliceWyse event to the group and applies it locally. Returns the event id. */
+  /**
+   * Saves the change on this phone first, then sends it. If it can't be sent now (offline, or
+   * no relay answered) it is kept in the outbox and sent again on a later sync, unchanged, so
+   * other phones apply it once even if an earlier try did reach them.
+   */
   async send<T extends GroupEventType>(groupId: string, type: T, payload: GroupEventInput<T>): Promise<string> {
-    const { id, event, intent } = groupEventIntent(this.pubkey, type, payload);
-    await this.client.groups.send(groupId, intent);
+    if (!(await this.client.groups.has(groupId))) throw new Error('This group is no longer on this phone');
+    const { id, event, rumor } = groupEventIntent(this.pubkey, type, payload);
     const stillWaiting = await this.opts.groupStore.apply([event as GroupEvent], groupId);
     if (stillWaiting.length) this.waiting.set(groupId, [...(this.waiting.get(groupId) ?? []), ...stillWaiting]);
+
+    const outbox = await this.getList<OutboxItem>(OUTBOX_KEY);
+    outbox.push({ groupId, rumor });
+    await this.setList(OUTBOX_KEY, outbox);
+    // Earlier changes for this group go first, so the others receive them in order.
+    await this.flushOutbox(groupId);
     return id;
+  }
+
+  /** Changes made on this phone that haven't reached the group yet. */
+  async unsentCount(groupId?: string): Promise<number> {
+    const outbox = await this.getList<OutboxItem>(OUTBOX_KEY);
+    return groupId ? outbox.filter((o) => o.groupId === groupId).length : outbox.length;
+  }
+
+  /** Sends queued changes oldest first; stops at the first failure for a group to keep order. */
+  private async flushOutbox(onlyGroup?: string): Promise<void> {
+    const stuck = new Set<string>();
+    for (const item of await this.getList<OutboxItem>(OUTBOX_KEY)) {
+      if ((onlyGroup && item.groupId !== onlyGroup) || stuck.has(item.groupId)) continue;
+      let done = false;
+      try {
+        if (!(await this.client.groups.has(item.groupId))) done = true; // left or removed: nothing to send to
+        else {
+          await this.client.groups.send(item.groupId, resendIntent(item.rumor));
+          done = true;
+        }
+      } catch {
+        stuck.add(item.groupId);
+      }
+      if (done) {
+        const rest = (await this.getList<OutboxItem>(OUTBOX_KEY)).filter((o) => o.rumor.id !== item.rumor.id);
+        await this.setList(OUTBOX_KEY, rest);
+      }
+    }
   }
 
   /**
@@ -377,6 +424,7 @@ export class MarmotSync {
 
   private async runTick(): Promise<TickResult> {
     const result: TickResult = { changedGroups: [], joined: [], admitted: [] };
+    await this.flushOutbox();
     await this.acceptWelcomes(result);
     for (const groupId of (await this.client.groups.listIds()).map(asHexId)) {
       if (await this.syncGroup(groupId)) result.changedGroups.push(groupId);

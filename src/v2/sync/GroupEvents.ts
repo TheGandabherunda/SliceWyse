@@ -124,7 +124,16 @@ export function groupEventIntent<T extends GroupEventType>(author: string, type:
   };
   const id = getEventHash(rumor);
   const event = { id, author, createdAt: rumor.created_at, type, payload: parsed } as GroupEvent<T>;
-  return { id, event, intent: createApplicationMessageIntent({ ...rumor, id }) };
+  const signed = { ...rumor, id };
+  return { id, event, rumor: signed, intent: createApplicationMessageIntent(signed) };
+}
+
+/** An unsigned SliceWyse rumor as built by groupEventIntent, kept so it can be sent again unchanged. */
+export type GroupEventRumor = ReturnType<typeof groupEventIntent>['rumor'];
+
+/** The send intent for a rumor built earlier; resending keeps its id, so receivers apply it once. */
+export function resendIntent(rumor: GroupEventRumor) {
+  return createApplicationMessageIntent(rumor);
 }
 
 export type DecodeResult = { ok: true; event: GroupEvent } | { ok: false; reason: string };

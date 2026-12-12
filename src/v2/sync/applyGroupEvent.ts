@@ -9,7 +9,9 @@
  *   correct a shared bill, as in Splitwise;
  * - an existing expense or settlement is never re-created over its id;
  * - a later GROUP_CREATED cannot rewrite the group;
- * - any member can rename the group, and the most recent rename wins.
+ * - any member can rename the group, and the most recent rename wins;
+ * - when two members edit the same expense at once, every phone keeps the same edit;
+ *   a delete always wins over edits.
  * Marmot has already checked that the sender is in the encrypted group before this runs.
  */
 import { db } from '../../infrastructure/db/SliceWyseDatabase';
@@ -52,6 +54,36 @@ async function lastRenameAt(groupId: string): Promise<number> {
       }
     });
   return latest;
+}
+
+/** Which of two edits to the same expense wins: higher revision, then later time, then larger id. */
+type EditKey = [revision: number, createdAt: number, id: string];
+function laterEdit(a: EditKey, b: EditKey): boolean {
+  if (a[0] !== b[0]) return a[0] > b[0];
+  if (a[1] !== b[1]) return a[1] > b[1];
+  return a[2] > b[2];
+}
+
+/** The edit this phone currently shows for an expense, from the edits it has applied. */
+async function currentEditKey(expenseId: string, groupId: string, version: number): Promise<EditKey> {
+  // Known from a snapshot only: the revision, without its time or id.
+  let best: EditKey = [version, 0, ''];
+  let seen = false;
+  await db.events
+    .where('groupId')
+    .equals(groupId)
+    .each((row) => {
+      try {
+        const e = JSON.parse(row.rawEvent) as { type?: string; payload?: { id?: string; revision?: number } };
+        if (e.type !== 'EXPENSE_UPDATED' || e.payload?.id !== expenseId) return;
+        const key: EditKey = [e.payload.revision ?? 0, row.createdAt, row.id];
+        if (!seen || laterEdit(key, best)) best = key;
+        seen = true;
+      } catch {
+        /* not one of ours */
+      }
+    });
+  return best;
 }
 
 async function alreadyApplied(eventId: string): Promise<boolean> {
@@ -182,6 +214,14 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
       if (existing.groupId !== groupId) return 'rejected';
       if (event.type === 'EXPENSE_DELETED') {
         await expenses.saveExpense(EventReducer.reduceExpenseDelete(existing, event.payload));
+        break;
+      }
+      // Two people can edit the same expense at once. Every phone keeps the same one, whatever
+      // order the edits arrive in: the highest revision, then the later edit, then the larger id.
+      const p2 = event.payload as GroupEvent<'EXPENSE_UPDATED'>['payload'];
+      const incoming: EditKey = [p2.revision ?? existing.version + 1, event.createdAt, event.id];
+      if (!laterEdit(incoming, await currentEditKey(existing.id, groupId, existing.version))) {
+        changed = false;
         break;
       }
       // The shared reducer forgets a prior delete; keep it.
