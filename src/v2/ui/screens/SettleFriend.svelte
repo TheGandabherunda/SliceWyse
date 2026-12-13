@@ -6,6 +6,7 @@
   import { planFriendSettlement, type FriendSettlePlan } from '../friendSettle';
   import { paymentMethods, upiPayUrl } from '../settleUp';
   import { formatMoney } from '../viewModel';
+  import { messageFor } from '../../userError';
 
   interface Props {
     me: string;
@@ -71,9 +72,7 @@
       saveError =
         done > 0
           ? `Saved ${done} of ${plan.records.length} groups, then something went wrong. Tap again to finish the rest.`
-          : e instanceof Error
-            ? e.message
-            : 'Could not record this. Try again.';
+          : messageFor(e, 'Could not record this. Try again.');
       await load();
     } finally {
       saving = false;

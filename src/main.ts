@@ -9,11 +9,11 @@ import { captureInstallPrompt } from './v2/install';
 
 let appearance = loadAppearance();
 if (import.meta.env.DEV) {
-  // Dev only: ?theme=light|dark&palette=teal|terracotta to review screens without changing settings.
+  // Dev only: ?theme=light|dark|black&palette=teal|terracotta to review screens without changing settings.
   const q = new URLSearchParams(location.search);
   const theme = q.get('theme');
   const palette = q.get('palette');
-  if (theme === 'light' || theme === 'dark') appearance = { ...appearance, scheme: theme };
+  if (theme === 'light' || theme === 'dark' || theme === 'black') appearance = { ...appearance, scheme: theme };
   if (palette === 'teal' || palette === 'terracotta') appearance = { ...appearance, palette };
 }
 applyAppearance(appearance);

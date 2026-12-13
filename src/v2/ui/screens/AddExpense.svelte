@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import Avatar from '../components/Avatar.svelte';
   import SplitSheet from '../components/SplitSheet.svelte';
   import { addExpense, updateExpense } from '../../sync/writes';
@@ -60,6 +61,24 @@
   let saving = $state(false);
   let saveError = $state('');
   let dateInput = $state<HTMLInputElement>();
+  let typingTitle = $state(false);
+  let titleInput = $state<HTMLInputElement>();
+
+  // The number keypad is hidden while the description is being typed: in the Android app the
+  // page shrinks when the system keyboard opens, which would push the keypad up above it.
+  // Closing the keyboard (Done, or the system Back) without leaving the field brings it back.
+  $effect(() => {
+    const vv = window.visualViewport;
+    if (!typingTitle || !vv) return;
+    const fullHeight = vv.height;
+    let shrank = false;
+    const onResize = () => {
+      if (vv.height < fullHeight - 120) shrank = true;
+      else if (shrank) titleInput?.blur();
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  });
 
   const totalCents = $derived(toCents(amountText));
   const splitResult = $derived(calculateSplit(buildSplitRequest(split, pubkeys, totalCents)));
@@ -145,7 +164,7 @@
       onSaved();
     } catch (e) {
       console.error('Save expense failed', e);
-      saveError = e instanceof Error ? e.message : 'Could not save this expense';
+      saveError = messageFor(e, 'Could not save this expense');
       saving = false;
     }
   }
@@ -166,7 +185,7 @@
     </header>
 
     <div class="amount" aria-live="polite" aria-label="Amount {formatMoney(totalCents, currency)}">
-      <span class="display sym">{currencySymbol(currency)}</span><span class="display num" class:empty={!amountText}>{displayAmount(amountText, currency)}</span><span class="caret" aria-hidden="true"></span>
+      <span class="display sym">{currencySymbol(currency)}</span><span class="display num" class:empty={!amountText}>{displayAmount(amountText, currency)}</span>{#if !typingTitle}<span class="caret" aria-hidden="true"></span>{/if}
     </div>
     <p class="cur"><span class="curchip">{currency}</span></p>
 
@@ -174,7 +193,7 @@
       <span class="v2-cat cat" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
       </span>
-      <input bind:value={title} placeholder="What was it for?" aria-label="Description" maxlength="80" enterkeyhint="done" />
+      <input bind:value={title} placeholder="What was it for?" aria-label="Description" maxlength="80" enterkeyhint="done" bind:this={titleInput} onfocus={() => (typingTitle = true)} onblur={() => (typingTitle = false)} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     </label>
 
     <div class="opts">
@@ -198,7 +217,7 @@
     </p>
   </div>
 
-  <div class="keypanel">
+  <div class="keypanel" class:away={typingTitle}>
     <div class="keypad" role="group" aria-label="Amount keypad">
       {#each ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'] as k (k)}
         <button onclick={() => press(k)} aria-label={k === '.' ? 'Decimal point' : k}>{k}</button>
@@ -333,6 +352,7 @@
     background: var(--surface); border-radius: 28px 28px 0 0; box-shadow: inset 0 1px 0 var(--card-border);
     padding: 10px 16px calc(14px + var(--safe-bottom));
   }
+  .keypanel.away { display: none; }
   .keypad { display: grid; grid-template-columns: repeat(3, 1fr); }
   .keypad button {
     height: clamp(52px, 7.4dvh, 68px); border: 0; border-radius: 14px; background: none; cursor: pointer;
@@ -341,7 +361,7 @@
   .keypad button:hover, .keypad button:active { background: var(--surface-2); }
   @media (max-height: 700px) { .keypad button { height: 46px; } }
 
-  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 50; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 50; }
   .sheet {
     position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 51;
     width: min(100%, 600px); max-height: calc(100dvh - 48px); overflow-y: auto;

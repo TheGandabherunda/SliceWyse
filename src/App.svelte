@@ -6,6 +6,14 @@
 
   let hasIdentity = $state<boolean | null>(null);
   let me = $state<{ pubkey: string; name: string } | null>(null);
+  /** Which part of the first screen to show after signing out (Settings → Restore opens its form). */
+  let welcomeStart = $state<'welcome' | 'restore'>('welcome');
+
+  function signedOut(then: 'welcome' | 'restore') {
+    welcomeStart = then;
+    hasIdentity = false;
+    me = null;
+  }
 
   async function checkIdentity() {
     const identity = await identityService.getCurrentIdentity();
@@ -22,9 +30,11 @@
   <div class="loading" aria-busy="true" aria-label="Loading SliceWyse"><span class="spinner"></span></div>
 {:else if !hasIdentity}
   <!-- An invite link (#/join/…) opened here stays in the address, so the Join screen opens next. -->
-  <Welcome onDone={checkIdentity} />
+  <Welcome onDone={checkIdentity} start={welcomeStart} />
 {:else if me}
-  <AppShell me={me.pubkey} myName={me.name} />
+  {#key me.pubkey}
+    <AppShell me={me.pubkey} myName={me.name} onSignedOut={signedOut} />
+  {/key}
 {/if}
 
 <style>

@@ -18,6 +18,8 @@ export class MemoryGroupStore implements GroupStore {
   paymentDetails = new Map<string, GroupEventPayload<'MEMBER_PAYMENT_DETAILS'>>();
   private seen = new Set<string>();
   private renamedAt = new Map<string, number>();
+  /** `${groupId}:${pubkey}` → time of that member's newest name change applied here. */
+  private nameChangedAt = new Map<string, number>();
 
   private isMember(groupId: string, pubkey: string) {
     return !!this.groups.get(groupId)?.members.some((m) => m.pubkey === pubkey);
@@ -94,6 +96,17 @@ export class MemoryGroupStore implements GroupStore {
         if (!existing || existing.updatedAt < e.payload.updatedAt) this.paymentDetails.set(key, e.payload);
         break;
       }
+      case 'MEMBER_PROFILE_UPDATED': {
+        if (e.payload.pubkey !== e.author) return 'drop';
+        if (!this.isMember(groupId, e.author)) return 'wait';
+        const key = `${groupId}:${e.payload.pubkey}`;
+        if (e.payload.updatedAt > (this.nameChangedAt.get(key) ?? 0)) {
+          const m = this.groups.get(groupId)!.members.find((x) => x.pubkey === e.payload.pubkey)!;
+          m.displayName = e.payload.displayName.trim();
+          this.nameChangedAt.set(key, e.payload.updatedAt);
+        }
+        break;
+      }
       default:
         break;
     }
@@ -132,6 +145,10 @@ export class MemoryGroupStore implements GroupStore {
 
   async memberPubkeys(groupId: string) {
     return this.groups.get(groupId)?.members.map((m) => m.pubkey) ?? [];
+  }
+
+  memberName(groupId: string, pubkey: string): string | undefined {
+    return this.groups.get(groupId)?.members.find((m) => m.pubkey === pubkey)?.displayName;
   }
 
   expenseTitles(groupId: string): string[] {

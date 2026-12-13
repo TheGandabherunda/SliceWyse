@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import { createGroup } from '../../sync/writes';
 
   interface Props {
@@ -32,7 +33,7 @@
     try {
       onCreated(await createGroup(name, currency));
     } catch (err) {
-      problem = err instanceof Error ? err.message : 'Could not create the group';
+      problem = messageFor(err, 'Could not create the group');
       saving = false;
     }
   }
@@ -77,7 +78,7 @@
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 50; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 50; }
   .sheet {
     position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 51;
     width: min(100%, 600px); background: var(--surface); border-radius: 28px 28px 0 0;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import Avatar from '../components/Avatar.svelte';
   import { deleteExpense } from '../../sync/writes';
   import type { Expense, SplitType } from '../../../domain/entities/Expense';
@@ -74,7 +75,7 @@
       onDeleted();
     } catch (e) {
       console.error('Delete expense failed', e);
-      problem = e instanceof Error ? e.message : 'Could not delete this expense';
+      problem = messageFor(e, 'Could not delete this expense');
       deleting = false;
       confirming = false;
     }
@@ -214,7 +215,7 @@
   }
   .danger-btn:hover { box-shadow: inset 0 0 0 1px var(--owe); }
 
-  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 50; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 50; }
   .sheet {
     position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 51;
     width: min(100%, 600px); background: var(--surface); border-radius: 28px 28px 0 0;

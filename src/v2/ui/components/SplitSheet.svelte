@@ -156,7 +156,7 @@
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; background: rgba(20, 16, 10, 0.45); z-index: 50; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 50; }
   .sheet {
     position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 51;
     width: min(100%, 600px); max-height: calc(100dvh - 48px); overflow-y: auto;
