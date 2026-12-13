@@ -14,6 +14,7 @@ import { db, type IdentityRecord } from '../infrastructure/db/SliceWyseDatabase'
 import { identityService } from '../infrastructure/identity/IdentityService';
 import { checkDisplayName, restoreBackup } from './profile';
 import { MissingEncryptionError, type Nip07, type RemoteSignerConnection } from './sync/signers';
+import { UserError } from './userError';
 
 /** A name for the account: what they typed, or a neutral placeholder they can change on You. */
 function nameOrDefault(input: string | undefined, fallback: string): string {
@@ -32,7 +33,7 @@ async function makeCurrent(identity: IdentityRecord): Promise<IdentityRecord> {
 /** Restores an account from its backup text and password. Throws a plain-language error. */
 export async function restoreFromBackup(backup: string, password: string, displayName?: string): Promise<IdentityRecord> {
   const r = restoreBackup(backup, password);
-  if (!r.ok) throw new Error(r.problem);
+  if (!r.ok) throw new UserError(r.problem);
   const existing = await db.identities.get(r.pubkey);
   return makeCurrent({
     pubkey: r.pubkey,
@@ -72,17 +73,17 @@ export async function connectRemoteSigner(
   const deps = opts.deps ?? realRemoteDeps;
   const pointer = await deps.parse(input);
   if (!pointer || !pointer.relays.length) {
-    throw new Error('That isn’t a signer link. In your signer app, look for “bunker://” or “connect a website”, and copy the link it gives you.');
+    throw new UserError('That isn’t a signer link. In your signer app, look for “bunker://” or “connect a website”, and copy the link it gives you.');
   }
   const clientSecretKey = generateSecretKey();
   let conn: RemoteSignerConnection;
   try {
     conn = await deps.connect(clientSecretKey, pointer, opts.onAuth ?? (() => {}));
   } catch {
-    throw new Error('Your signer app didn’t answer. Open it, approve SliceWyse, and try again.');
+    throw new UserError('Your signer app didn’t answer. Open it, approve SliceWyse, and try again.');
   }
   const pubkey = await conn.getPublicKey();
-  if (!/^[0-9a-f]{64}$/.test(pubkey)) throw new Error('Your signer app sent back something unexpected. Try again.');
+  if (!/^[0-9a-f]{64}$/.test(pubkey)) throw new UserError('Your signer app sent back something unexpected. Try again.');
   const existing = await db.identities.get(pubkey);
   return makeCurrent({
     pubkey,
@@ -103,7 +104,7 @@ export function detectExtension(): Nip07 | null {
 /** Signs in with a browser extension. Refuses extensions that can't encrypt (needed for groups). */
 export async function signInWithExtension(displayName?: string): Promise<IdentityRecord> {
   const ext = detectExtension();
-  if (!ext) throw new Error('No Nostr browser extension found. Install one (nos2x, Alby or Keys.Band) or sign in another way.');
+  if (!ext) throw new UserError('No Nostr browser extension found. Install one (nos2x, Alby or Keys.Band) or sign in another way.');
   if (!ext.nip44) throw new MissingEncryptionError();
   const name = checkDisplayName(displayName ?? '');
   return identityService.connectExtension(name.ok ? name.value : '');
@@ -113,19 +114,19 @@ export async function signInWithExtension(displayName?: string): Promise<Identit
 export async function signInWithPrivateKey(key: string, displayName?: string): Promise<IdentityRecord> {
   const trimmed = key.trim();
   if (trimmed.startsWith('ncryptsec1')) {
-    throw new Error('That’s a backup, not a private key. Use “Restore from backup” instead.');
+    throw new UserError('That’s a backup, not a private key. Use “Restore from backup” instead.');
   }
   const name = checkDisplayName(displayName ?? '');
   try {
     return await identityService.importSecretKey(trimmed, name.ok ? name.value : 'Me');
   } catch {
-    throw new Error('That isn’t a valid private key. It starts with nsec1, or is 64 letters and numbers.');
+    throw new UserError('That isn’t a valid private key. It starts with nsec1, or is 64 letters and numbers.');
   }
 }
 
 /** Creates a brand-new account on this device. */
 export async function createAccount(displayName: string): Promise<IdentityRecord> {
   const name = checkDisplayName(displayName);
-  if (!name.ok) throw new Error(name.problem);
+  if (!name.ok) throw new UserError(name.problem);
   return identityService.generateIdentity(name.value);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import QrCode from './QrCode.svelte';
   import { createInviteLink } from '../../sync/writes';
 
@@ -22,7 +23,7 @@
     try {
       link = await createInviteLink(groupId);
     } catch (e) {
-      problem = e instanceof Error ? e.message : 'Could not make an invite link';
+      problem = messageFor(e, 'Could not make an invite link');
     }
   }
 

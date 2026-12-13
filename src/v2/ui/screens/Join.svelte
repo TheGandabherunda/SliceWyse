@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import { parseInvite } from '../../sync/invites';
   import { currentSync, onSyncChange, startSync, syncNow } from '../../sync/syncRuntime';
   import { inviteKeys } from '../../sync/invites';
@@ -56,7 +57,7 @@
       stage = 'waiting';
       void syncNow();
     } catch (e) {
-      problem = e instanceof Error ? e.message : 'Something went wrong. Try again.';
+      problem = messageFor(e, 'Something went wrong. Try again.');
       stage = 'error';
     }
   }

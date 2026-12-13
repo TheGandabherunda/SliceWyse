@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import { createGroup } from '../../sync/writes';
 
   interface Props {
@@ -32,7 +33,7 @@
     try {
       onCreated(await createGroup(name, currency));
     } catch (err) {
-      problem = err instanceof Error ? err.message : 'Could not create the group';
+      problem = messageFor(err, 'Could not create the group');
       saving = false;
     }
   }

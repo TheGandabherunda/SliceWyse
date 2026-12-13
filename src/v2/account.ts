@@ -4,40 +4,26 @@
  */
 import { db } from '../infrastructure/db/SliceWyseDatabase';
 import { identityService } from '../infrastructure/identity/IdentityService';
-import { signerFor } from './sync/accountSigner';
 import { currentSync, startSync, stopSync } from './sync/syncRuntime';
-import { saveNameToNostrProfile } from './nostrProfile';
+import { UserError } from './userError';
 
 export interface NameChangeResult {
   /** Groups told about the new name (or queued to be, if offline). */
   groups: number;
-  /** Whether the public Nostr profile now has the name; a reason when it couldn't be updated. */
-  nostr: 'saved' | 'unchanged' | { failed: string };
 }
 
 /**
- * Saves the new name on this phone, tells every group (they update on their next sync), and
- * updates the name on the person's public Nostr profile, keeping the rest of that profile.
+ * Saves the new name on this phone and tells every group (they update on their next sync).
+ * The name is only ever shared inside encrypted groups, never on the public Nostr profile.
  */
 export async function changeMyName(name: string): Promise<NameChangeResult> {
   await identityService.updateDisplayName(name);
   const identity = await identityService.getCurrentIdentity();
-  if (!identity) throw new Error('Not signed in');
+  if (!identity) throw new UserError('Not signed in');
 
   const sync = currentSync() ?? (await startSync());
   const groups = sync ? await sync.shareDisplayName(name) : 0;
-
-  let nostr: NameChangeResult['nostr'];
-  const signer = signerFor(identity);
-  if (!signer) nostr = { failed: 'Your signer isn’t available right now.' };
-  else {
-    try {
-      nostr = await saveNameToNostrProfile(identity.pubkey, name, signer);
-    } catch (e) {
-      nostr = { failed: e instanceof Error ? e.message : 'Couldn’t update your Nostr profile.' };
-    }
-  }
-  return { groups, nostr };
+  return { groups };
 }
 
 /** Things signing out would lose for good, so the screen can warn about them first. */

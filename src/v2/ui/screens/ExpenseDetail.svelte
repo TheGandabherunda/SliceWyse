@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import Avatar from '../components/Avatar.svelte';
   import { deleteExpense } from '../../sync/writes';
   import type { Expense, SplitType } from '../../../domain/entities/Expense';
@@ -74,7 +75,7 @@
       onDeleted();
     } catch (e) {
       console.error('Delete expense failed', e);
-      problem = e instanceof Error ? e.message : 'Could not delete this expense';
+      problem = messageFor(e, 'Could not delete this expense');
       deleting = false;
       confirming = false;
     }

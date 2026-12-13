@@ -71,8 +71,8 @@
   <ul>
     <li><b>Group contents are end-to-end encrypted</b> with MLS (the Marmot protocol). Expenses, amounts, the group name, members' names and any UPI ID or payment link you choose to share are readable only by the group's members.</li>
     <li><b>Invites</b> are encrypted with a secret that lives only in the invite link. Anyone you give the link to can ask to join, so share it only with people you mean to invite.</li>
-    <li><b>What relays can see:</b> your public Nostr key (a random-looking ID), when you send messages and how big they are, which encrypted group a message belongs to, and, like any website, your IP address. They cannot read what's inside.</li>
-    <li><b>Your public Nostr profile:</b> when you change your name in SliceWyse, it's also saved to your public Nostr profile (on <code>purplepag.es</code> and the relays above), so other Nostr apps show it too. This name is public. Nothing else from SliceWyse is added to your profile, and anything already in it is kept as it was.</li>
+    <li><b>What relays can see:</b> your public Nostr key (a random-looking ID, not your name), when you send messages and how big they are, which encrypted group a message belongs to, and, like any website, your IP address. They cannot read what's inside.</li>
+    <li><b>Your name stays private.</b> SliceWyse never writes to your public Nostr profile. Your name is shared only inside your encrypted groups. If you sign in with an existing Nostr account, SliceWyse may read the name already on your public profile to fill in your name, but it never changes that profile.</li>
     <li><b>Group members</b> see what you add to the group, your display name, and your UPI ID or payment link if you've added one.</li>
   </ul>
   <p>Messages on relays may be kept by the relay operators according to their own policies. Because they are encrypted, they're unreadable without the group's keys.</p>
@@ -89,7 +89,7 @@
   <h2>Your choices</h2>
   <ul>
     <li>You can delete everything SliceWyse keeps on your phone at any time with <b>Settings → Sign out</b>, by clearing this site's data in your browser, or by uninstalling the app.</li>
-    <li>You decide what to share: your UPI ID or payment link is optional, and your display name can be anything, including a nickname, since it becomes part of your public Nostr profile.</li>
+    <li>You decide what to share: your UPI ID or payment link is optional, and your display name can be anything.</li>
     <li>Because nothing is stored on our side, there's nothing for us to export or delete on request. Encrypted messages already on public relays can't be recalled by anyone, but they remain unreadable.</li>
   </ul>
 

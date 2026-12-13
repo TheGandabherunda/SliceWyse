@@ -1,6 +1,7 @@
 <script lang="ts">
   import './components/ui.css';
   import Dock from './components/Dock.svelte';
+  import SyncStatusLine from './components/SyncStatusLine.svelte';
   import Home from './screens/Home.svelte';
   import Group from './screens/Group.svelte';
   import Stats from './screens/Stats.svelte';
@@ -144,8 +145,9 @@
         joinLink = location.href;
         return;
       }
+      // The tab stays as it is: a group opened from Friends or Activity keeps that tab
+      // highlighted, and going back lands on that tab's list again.
       route = routeFromHash(location.hash);
-      tab = 'home';
     };
     sync();
     window.addEventListener('hashchange', sync);
@@ -194,24 +196,27 @@
     }
     tab = next;
     settingsOpen = false;
-    if (next === 'home') go({ name: 'home' });
+    if (route.name !== 'home') go({ name: 'home' });
   }
 
+  /** Opens a group from Friends or Activity; that tab stays highlighted and Back returns to it. */
   function openFromTab(groupId: string) {
-    if (tab === 'activity') markActivitySeen(me);
-    tab = 'home';
+    if (tab === 'activity') {
+      markActivitySeen(me);
+      seenAt = activitySeenAt(me);
+    }
     go({ name: 'group', id: groupId });
   }
 </script>
 
 <div class="v2-app">
-  {#if tab === 'you' && settingsOpen}
+  {#if route.name === 'home' && tab === 'you' && settingsOpen}
     <Settings {me} onBack={() => (settingsOpen = false)} {onSignedOut} />
-  {:else if tab === 'you'}
+  {:else if route.name === 'home' && tab === 'you'}
     <You {me} {myName} onNameChanged={(n) => (myName = n)} onOpenSettings={() => (settingsOpen = true)} />
-  {:else if tab === 'activity'}
+  {:else if route.name === 'home' && tab === 'activity'}
     <Activity {me} {refreshKey} {seenAt} onOpenGroup={openFromTab} />
-  {:else if tab === 'friends'}
+  {:else if route.name === 'home' && tab === 'friends'}
     <Friends
       {me}
       {refreshKey}
@@ -264,6 +269,7 @@
     </main>
   {/if}
 
+  <SyncStatusLine {refreshKey} />
   <Dock
     active={tab}
     {activityDot}

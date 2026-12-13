@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import '../components/ui.css';
   import { parseInvite } from '../../sync/invites';
   import { checkDisplayName } from '../../profile';
@@ -105,7 +106,7 @@
       await action();
       onDone();
     } catch (err) {
-      problem = err instanceof Error ? err.message : 'Something went wrong. Try again.';
+      problem = messageFor(err, 'Something went wrong. Try again.');
     } finally {
       busy = false;
     }

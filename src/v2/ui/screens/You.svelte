@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import Avatar from '../components/Avatar.svelte';
   import { nip19 } from 'nostr-tools';
   import { checkDisplayName, checkPaymentLink, checkUpiId } from '../../profile';
@@ -66,10 +67,9 @@
       const r = await changeMyName(c.value);
       name = c.value;
       onNameChanged(c.value);
-      const where = r.groups === 0 ? 'Saved' : `Saved and shared with ${r.groups} ${r.groups === 1 ? 'group' : 'groups'}`;
-      nameStatus = typeof r.nostr === 'object' ? `${where}. Your public Nostr profile wasn’t updated: ${r.nostr.failed}` : `${where}.`;
+      nameStatus = r.groups === 0 ? 'Saved.' : `Saved and shared with ${r.groups} ${r.groups === 1 ? 'group' : 'groups'}.`;
     } catch (e) {
-      nameProblem = e instanceof Error ? e.message : 'Couldn’t save your name.';
+      nameProblem = messageFor(e, 'Couldn’t save your name.');
     } finally {
       nameSaving = false;
     }
@@ -99,7 +99,7 @@
       const groups = sync ? await sync.sharePaymentDetails({ upiId: u.value, paymentLink: l.value }) : 0;
       payStatus = groups === 0 ? 'Saved. Shared with your groups as you join them.' : `Saved and shared with ${groups} ${groups === 1 ? 'group' : 'groups'}.`;
     } catch (e) {
-      payStatus = e instanceof Error ? `Saved here, but sharing failed: ${e.message}` : 'Saved here, but sharing failed.';
+      payStatus = messageFor(e, 'Saved on this phone. It will be shared with your groups when you’re back online.');
     } finally {
       paySaving = false;
     }
@@ -123,7 +123,7 @@
       <Avatar pubkey={me} name={name || myName} />
       <h2 id="name-h" class="v2-label">Your name</h2>
     </div>
-    <p class="v2-cap help">What people in your groups see. Also saved to your public Nostr profile.</p>
+    <p class="v2-cap help">Only people in your groups see this.</p>
     <div class="row-field">
       <input
         class="input"

@@ -12,8 +12,9 @@ import { db } from '../../infrastructure/db/SliceWyseDatabase';
 import { applyGroupEvent } from './applyGroupEvent';
 import { groupEventIntent, type GroupEventInput, type GroupEventType } from './GroupEvents';
 import { currentSync, startSync, syncNow } from './syncRuntime';
+import { UserError } from '../userError';
 
-export class NeedsEncryptedSyncError extends Error {
+export class NeedsEncryptedSyncError extends UserError {
   constructor() {
     super('SliceWyse is still connecting. Try again in a moment.');
   }
@@ -49,7 +50,7 @@ async function myPubkey(): Promise<string> {
   const sync = currentSync();
   if (sync) return sync.pubkey;
   const me = await db.identities.where({ isCurrent: 1 }).first();
-  if (!me) throw new Error('Sign in first');
+  if (!me) throw new UserError('Sign in first');
   return me.pubkey;
 }
 
@@ -62,19 +63,19 @@ async function record<T extends GroupEventType>(groupId: string, type: T, payloa
   }
   const { event } = groupEventIntent(await myPubkey(), type, payload);
   const result = await applyGroupEvent(event, groupId);
-  if (result === 'rejected' || result === 'waiting') throw new Error('This group is no longer on this phone');
+  if (result === 'rejected' || result === 'waiting') throw new UserError('This group is no longer on this phone');
 }
 
 /** Who paid what and who owes what, checked to add up to the total. */
 function payersAndShares(input: ExpenseInput) {
   const paid = input.payerAmounts ?? (input.paidByPubkey ? { [input.paidByPubkey]: input.amountCents } : {});
   const payers = checkPayers({ totalCents: input.amountCents, paid });
-  if (!payers.ok) throw new Error(payers.problem);
+  if (!payers.ok) throw new UserError(payers.problem);
 
   let shares: Record<string, number>;
   if (input.splitAmounts) {
     const sum = Object.values(input.splitAmounts).reduce((s, v) => s + v, 0);
-    if (sum !== input.amountCents) throw new Error('Shares must add up to the total');
+    if (sum !== input.amountCents) throw new UserError('Shares must add up to the total');
     shares = Object.fromEntries(Object.entries(input.splitAmounts).filter(([, v]) => v > 0));
   } else {
     const r = calculateSplit({
@@ -83,7 +84,7 @@ function payersAndShares(input: ExpenseInput) {
       mode: input.splitType === 'EXACT' ? 'EXACT' : 'EQUAL',
       values: input.exactSplits,
     });
-    if (!r.ok) throw new Error(r.problem);
+    if (!r.ok) throw new UserError(r.problem);
     shares = r.amounts;
   }
   return {
@@ -94,7 +95,7 @@ function payersAndShares(input: ExpenseInput) {
 
 function checkTitle(title: string): string {
   const t = title.trim();
-  if (!t) throw new Error('Add a description');
+  if (!t) throw new UserError('Add a description');
   return t;
 }
 
@@ -141,7 +142,7 @@ export async function settleUp(input: {
   amountCents: number;
   currency: string;
 }): Promise<void> {
-  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Enter an amount');
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new UserError('Enter an amount');
   await record(input.groupId, 'SETTLEMENT_CREATED', {
     id: newId('set'),
     groupId: input.groupId,
@@ -158,7 +159,7 @@ export async function settleUp(input: {
 /** Creates an encrypted group and returns its id. */
 export async function createGroup(name: string, currency: string): Promise<string> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('Give the group a name');
+  if (!trimmed) throw new UserError('Give the group a name');
   const sync = currentSync() ?? (await startSync());
   if (!sync) throw new NeedsEncryptedSyncError();
   const id = await sync.createGroup(trimmed, currency);
@@ -171,8 +172,8 @@ export const MAX_GROUP_NAME = 60;
 /** Renames a group for everyone in it. */
 export async function renameGroup(groupId: string, name: string): Promise<void> {
   const trimmed = name.trim().replace(/\s+/g, ' ');
-  if (!trimmed) throw new Error('Give the group a name');
-  if (trimmed.length > MAX_GROUP_NAME) throw new Error(`Keep it under ${MAX_GROUP_NAME} characters`);
+  if (!trimmed) throw new UserError('Give the group a name');
+  if (trimmed.length > MAX_GROUP_NAME) throw new UserError(`Keep it under ${MAX_GROUP_NAME} characters`);
   await record(groupId, 'GROUP_UPDATED', { groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() });
 }
 
@@ -181,7 +182,7 @@ export async function createInviteLink(groupId: string): Promise<string> {
   const sync = currentSync();
   if (!sync) throw new NeedsEncryptedSyncError();
   if (!(await isEncryptedGroup(groupId))) {
-    throw new Error('This group was made with an earlier version and can’t be shared. Make a new group to invite people.');
+    throw new UserError('This group was made with an earlier version and can’t be shared. Make a new group to invite people.');
   }
   const appUrl = `${location.origin}${location.pathname}`;
   return (await sync.createInvite(groupId, appUrl)).link;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import Avatar from '../components/Avatar.svelte';
   import { settleUp } from '../../sync/writes';
   import { nameIn, type GroupData } from '../data';
@@ -86,7 +87,7 @@
       onSaved();
     } catch (e) {
       console.error('Settle up failed', e);
-      saveError = e instanceof Error ? e.message : 'Could not record this payment';
+      saveError = messageFor(e, 'Could not record this payment');
       saving = false;
     }
   }

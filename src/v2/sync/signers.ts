@@ -8,6 +8,7 @@
 import type { Event as NostrEvent, EventTemplate } from 'nostr-tools';
 import { hexToBytes } from '@noble/hashes/utils.js';
 import { LocalKeySigner } from './LocalKeySigner';
+import { UserError } from '../userError';
 
 export interface AccountSigner {
   getPublicKey(): string | Promise<string>;
@@ -32,7 +33,7 @@ export function localSigner(secretKeyHex: string): AccountSigner {
   return new LocalKeySigner(hexToBytes(secretKeyHex));
 }
 
-export class MissingEncryptionError extends Error {
+export class MissingEncryptionError extends UserError {
   constructor() {
     super('Your browser extension can’t encrypt messages (NIP-44), which encrypted groups need. Update it, or sign in another way.');
   }

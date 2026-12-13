@@ -4,6 +4,7 @@
   import { checkBackupPassword, makeBackup } from '../../profile';
   import { signOut, signOutRisks } from '../../account';
   import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
+  import { UserError, messageFor } from '../../userError';
 
   interface Props {
     me: string;
@@ -60,13 +61,13 @@
     await new Promise((r) => setTimeout(r, 30));
     try {
       const record = await db.identities.get(me);
-      if (!record?.secretKey) throw new Error('This account’s key isn’t stored on this device.');
+      if (!record?.secretKey) throw new UserError('This account’s key isn’t stored on this device.');
       backup = makeBackup(record.secretKey, password);
       backupMade = true;
       password = '';
       confirm = '';
     } catch (err) {
-      backupProblem = err instanceof Error ? err.message : 'Could not make a backup';
+      backupProblem = messageFor(err, 'Could not make a backup');
     } finally {
       making = false;
     }
@@ -111,7 +112,7 @@
       await signOut(me);
       onSignedOut(confirmFor);
     } catch (e) {
-      leaveProblem = e instanceof Error ? e.message : 'Couldn’t sign out. Try again.';
+      leaveProblem = messageFor(e, 'Couldn’t sign out. Try again.');
       leaving = false;
     }
   }

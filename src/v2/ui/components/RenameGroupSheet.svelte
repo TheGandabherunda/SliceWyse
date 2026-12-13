@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messageFor } from '../../userError';
   import { MAX_GROUP_NAME, renameGroup } from '../../sync/writes';
 
   interface Props {
@@ -37,7 +38,7 @@
       await renameGroup(groupId, name);
       onRenamed();
     } catch (err) {
-      problem = err instanceof Error ? err.message : 'Could not rename the group';
+      problem = messageFor(err, 'Could not rename the group');
       saving = false;
     }
   }

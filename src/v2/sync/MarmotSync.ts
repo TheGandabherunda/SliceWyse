@@ -38,6 +38,7 @@ import {
 } from './GroupEvents';
 import { INVITE_TTL_MS, inviteFragment, inviteKeys, newInviteSecret, type InviteLinkData } from './invites';
 import type { GenericKeyValueStore } from '@internet-privacy/marmot-ts';
+import { UserError } from '../userError';
 
 /** Changes made on this phone, kept until a relay has accepted them. */
 const OUTBOX_KEY = 'outbox';
@@ -185,7 +186,7 @@ export class MarmotSync {
   /** Name, relays and admins of a Marmot group. Throws if the group has no metadata yet. */
   private view(group: MarmotGroup) {
     const data = group.groupData;
-    if (!data) throw new Error('This group is still being set up on this device. Try again in a moment.');
+    if (!data) throw new UserError('This group is still being set up on this device. Try again in a moment.');
     return { ...data, relays: data.relays.length ? data.relays : this.opts.relays };
   }
 
@@ -251,7 +252,7 @@ export class MarmotSync {
    * other phones apply it once even if an earlier try did reach them.
    */
   async send<T extends GroupEventType>(groupId: string, type: T, payload: GroupEventInput<T>): Promise<string> {
-    if (!(await this.client.groups.has(groupId))) throw new Error('This group is no longer on this phone');
+    if (!(await this.client.groups.has(groupId))) throw new UserError('This group is no longer on this phone');
     const { id, event, rumor } = groupEventIntent(this.pubkey, type, payload);
     const stillWaiting = await this.opts.groupStore.apply([event as GroupEvent], groupId);
     if (stillWaiting.length) this.waiting.set(groupId, [...(this.waiting.get(groupId) ?? []), ...stillWaiting]);
@@ -372,7 +373,7 @@ export class MarmotSync {
     const slot = bytesToHex(randomBytes(32));
     const created = await this.client.keyPackages.create({ relays, identifier: slot });
     const kpEvent = await this.publishedKeyPackage(slot, relays, created.published);
-    if (!kpEvent) throw new Error('Could not publish your joining details. Check your connection and try again.');
+    if (!kpEvent) throw new UserError('Could not publish your joining details. Check your connection and try again.');
 
     const body = JSON.stringify({ v: 1, displayName: this.opts.displayName, keyPackage: kpEvent });
     const content = nip44.v2.encrypt(body, hexToBytes(keys.keyHex));
@@ -386,10 +387,10 @@ export class MarmotSync {
       ],
       content,
     });
-    if (request.pubkey !== this.pubkey) throw new Error('Your signer signed as a different account. Check which account it is using.');
+    if (request.pubkey !== this.pubkey) throw new UserError('Your signer signed as a different account. Check which account it is using.');
     const results = await this.opts.network.publish(relays, request as never);
     if (!Object.values(results).some((r) => r.ok)) {
-      throw new Error('No relay accepted your request to join. Check your connection and try again.');
+      throw new UserError('No relay accepted your request to join. Check your connection and try again.');
     }
 
     const pending = (await this.pendingJoins()).filter((p) => p.hash !== keys.hash);
