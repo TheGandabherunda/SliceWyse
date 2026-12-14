@@ -26,6 +26,7 @@ import { bytesToHex, hexToBytes, randomBytes, utf8ToBytes } from '@noble/hashes/
 import { sha256 } from '@noble/hashes/sha2.js';
 import { z } from 'zod';
 import type { AccountSigner } from './signers';
+import { cryptoProvider } from './cryptoProvider';
 import {
   decodeGroupEvent,
   groupEventIntent,
@@ -179,6 +180,7 @@ export class MarmotSync {
       signer: opts.signer as never,
       network: opts.network,
       clientId: opts.clientId,
+      cryptoProvider,
       ...opts.stores,
     } as unknown as MarmotClientOptions);
   }
