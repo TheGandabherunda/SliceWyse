@@ -2,6 +2,7 @@
   import { messageFor } from '../../userError';
   import QrCode from './QrCode.svelte';
   import { createInviteLink } from '../../sync/writes';
+  import { canShare as shareAvailable, shareLink } from '../../share';
 
   interface Props {
     groupId: string;
@@ -15,7 +16,8 @@
   let problem = $state('');
   let copied = $state(false);
   let showQr = $state(false);
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  /** Share to any app (WhatsApp, Telegram, Messages…): the phone's share sheet, in the browser or the Android app. */
+  const canShare = shareAvailable();
 
   async function make() {
     problem = '';
@@ -45,11 +47,8 @@
 
   async function share() {
     if (!link) return;
-    try {
-      await navigator.share({ title: `Join ${groupName} on SliceWyse`, text: `Join "${groupName}" on SliceWyse to split expenses`, url: link });
-    } catch {
-      /* person closed the share sheet */
-    }
+    // Closing the share sheet without picking an app is fine; nothing to show.
+    await shareLink({ title: `Join ${groupName} on SliceWyse`, text: `Join "${groupName}" on SliceWyse to split expenses`, url: link });
   }
 
   function onKeydown(e: KeyboardEvent) {

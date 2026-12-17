@@ -1,5 +1,6 @@
 <script lang="ts">
   import { messageFor } from '../../userError';
+  import { onBack } from '../../back';
   import Avatar from '../components/Avatar.svelte';
   import { deleteExpense } from '../../sync/writes';
   import type { Expense, SplitType } from '../../../domain/entities/Expense';
@@ -63,6 +64,8 @@
   const addedBy = $derived(nameIn(data.group, expense.createdBy, me));
 
   let confirming = $state(false);
+  // The phone's Back cancels the delete question before closing the details.
+  $effect(() => onBack(() => (confirming ? (deleting || (confirming = false), true) : false)));
   let deleting = $state(false);
   let problem = $state('');
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { messageFor } from '../../userError';
+  import { onBack } from '../../back';
   import Avatar from '../components/Avatar.svelte';
   import SplitSheet from '../components/SplitSheet.svelte';
   import { addExpense, updateExpense } from '../../sync/writes';
@@ -58,6 +59,8 @@
   let payerAmounts = $state<Record<string, string>>(start?.payerAmounts ?? {});
 
   let sheet = $state<null | 'split' | 'payer'>(null);
+  // The phone's Back closes the split/payer sheet before the screen.
+  $effect(() => onBack(() => (sheet ? ((sheet = null), true) : false)));
   let saving = $state(false);
   let saveError = $state('');
   let dateInput = $state<HTMLInputElement>();
