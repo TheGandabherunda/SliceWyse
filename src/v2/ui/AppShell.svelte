@@ -22,6 +22,7 @@
   import { onSyncChange, startSync } from '../sync/syncRuntime';
   import { isEncryptedGroup } from '../sync/writes';
   import type { Tab } from './viewModel';
+  import { backAction, onBack } from '../back';
 
   interface Props {
     me: string;
@@ -198,6 +199,76 @@
     settingsOpen = false;
     if (route.name !== 'home') go({ name: 'home' });
   }
+
+  // The phone's Back button/gesture (Android app): close what's on top, then step out a level,
+  // ending on Home. On the web the browser's own history does this.
+  $effect(() =>
+    onBack(() => {
+      const action = backAction({
+        joining: !!joinLink,
+        settleFriend: !!settleFriend,
+        creating: createOpen,
+        renaming: renameOpen,
+        inviting: inviteOpen,
+        settling: settleOpen,
+        editing: editingOpen,
+        viewingExpense: !!viewingId,
+        adding: addOpen,
+        pickingGroup: !!pickGroupFor,
+        settings: settingsOpen,
+        route: route.name,
+        tab,
+      });
+      switch (action) {
+        case 'cancelJoin':
+          joinLink = null;
+          go({ name: 'home' });
+          break;
+        case 'closeSettleFriend':
+          settleFriend = null;
+          break;
+        case 'closeNewGroup':
+          createOpen = false;
+          break;
+        case 'closeRename':
+          renameOpen = false;
+          break;
+        case 'closeInvite':
+          inviteOpen = false;
+          break;
+        case 'closeSettleUp':
+          settleOpen = false;
+          break;
+        case 'closeEdit':
+          editingOpen = false;
+          break;
+        case 'closeExpense':
+          viewingId = null;
+          break;
+        case 'closeAdd':
+          addOpen = false;
+          break;
+        case 'closeGroupPicker':
+          pickGroupFor = null;
+          break;
+        case 'closeSettings':
+          settingsOpen = false;
+          break;
+        case 'leaveStats':
+          if (route.name === 'stats') go({ name: 'group', id: route.id });
+          break;
+        case 'leaveGroup':
+          go({ name: 'home' });
+          break;
+        case 'homeTab':
+          navigate('home');
+          break;
+        case 'exit':
+          return false;
+      }
+      return true;
+    }),
+  );
 
   /** Opens a group from Friends or Activity; that tab stays highlighted and Back returns to it. */
   function openFromTab(groupId: string) {
