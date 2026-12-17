@@ -1,7 +1,75 @@
 /* Shared v2 screen primitives. Loaded once from main.ts. */
 
-/* Black theme: bottom sheets would melt into the black backdrop without a top edge. */
-:root[data-black] .sheet { box-shadow: inset 0 1px 0 var(--sheet-edge); }
+/* Black theme: surfaces are true black, so bottom sheets and the panels pinned to the bottom
+   (amount keypad, settle-up and join bars) need a visible outline or they melt into the page. */
+:root[data-black] .sheet { box-shadow: inset 0 0 0 1px var(--sheet-edge); }
+:root[data-black] .keypanel,
+:root[data-black] .bottom { box-shadow: inset 0 1px 0 var(--sheet-edge); }
+
+/* Black theme: nothing gets a solid grey fill. Secondary buttons and the chosen part of a switch
+   are black with an outline and text in the accent colour; other small blocks (switch tracks,
+   chips, icon circles, the pencil) are black with the same grey outline as cards. Coloured
+   states (owed/owe tints, a selected settle-up option) keep their colour.
+   Every selector starts with :root[data-theme='dark'][data-black], which makes it one step
+   stronger than any screen's own rule, so it wins without !important. Kept in one place so
+   every screen matches. */
+:root[data-theme='dark'][data-black] .v2-pill.quiet,
+:root[data-theme='dark'][data-black] .seg button.on {
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+:root[data-theme='dark'][data-black] .seg,
+:root[data-theme='dark'][data-black] .v2-cat,
+:root[data-theme='dark'][data-black] .stepper button,
+:root[data-theme='dark'][data-black] .curchip,
+:root[data-theme='dark'][data-black] .edited,
+:root[data-theme='dark'][data-black] .impact:not(.lent):not(.borrowed),
+:root[data-theme='dark'][data-black] .pencil,
+:root[data-theme='dark'][data-black] .name-btn:hover .pencil,
+:root[data-theme='dark'][data-black] .name-btn:active .pencil,
+:root[data-theme='dark'][data-black] .pv-cat,
+:root[data-theme='dark'][data-black] .ic:not(.accent),
+:root[data-theme='dark'][data-black] .save:disabled {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--card-border);
+}
+/* Tap highlights. On a phone the browser keeps :hover on whatever was last tapped, which left
+   rows grey after tapping them. So: no fill from :hover; a faint outline only while pressed,
+   or while a real mouse is over it. */
+:root[data-theme='dark'][data-black] .v2-row:hover,
+:root[data-theme='dark'][data-black] .tap:hover,
+:root[data-theme='dark'][data-black] .option:not(.on):hover,
+:root[data-theme='dark'][data-black] .opt:hover,
+:root[data-theme='dark'][data-black] .item:hover,
+:root[data-theme='dark'][data-black] .glist .grow:hover,
+:root[data-theme='dark'][data-black] .rows .row:hover,
+:root[data-theme='dark'][data-black] a.link-row:hover,
+:root[data-theme='dark'][data-black] .v2-icon-btn:hover,
+:root[data-theme='dark'][data-black] .keypad button:hover {
+  background: var(--bg);
+}
+:root[data-theme='dark'][data-black] .v2-row:active,
+:root[data-theme='dark'][data-black] .tap:active,
+:root[data-theme='dark'][data-black] .glist .grow:active,
+:root[data-theme='dark'][data-black] .keypad button:active {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--card-border);
+}
+@media (hover: hover) {
+  :root[data-theme='dark'][data-black] .v2-pill.quiet:hover { background: var(--accent-soft); }
+  :root[data-theme='dark'][data-black] .v2-row:hover,
+  :root[data-theme='dark'][data-black] .tap:hover,
+  :root[data-theme='dark'][data-black] .option:not(.on):hover,
+  :root[data-theme='dark'][data-black] .item:hover,
+  :root[data-theme='dark'][data-black] .glist .grow:hover,
+  :root[data-theme='dark'][data-black] .rows .row:hover,
+  :root[data-theme='dark'][data-black] a.link-row:hover,
+  :root[data-theme='dark'][data-black] .v2-icon-btn:hover,
+  :root[data-theme='dark'][data-black] .keypad button:hover {
+    box-shadow: inset 0 0 0 1px var(--card-border);
+  }
+}
 .v2-app {
   min-height: 100dvh;
   background: var(--bg);

@@ -1,8 +1,9 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
+  import GroupIcon from '../components/GroupIcon.svelte';
   import { loadAllGroups, type GroupData } from '../data';
   import { friendBalances, type FriendBalance } from '../activity';
-  import { formatMoney } from '../viewModel';
+  import { formatMoney, tileStyleFor } from '../viewModel';
 
   interface Props {
     me: string;
@@ -84,23 +85,25 @@
               <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
             {#if expanded}
-              <ul class="breakdown">
-                {#each f.groups as g (`${g.groupId}:${g.currency}`)}
-                  <li>
-                    <button class="line" onclick={() => onOpenGroup(g.groupId)}>
-                      <span class="gname">{g.groupName}</span>
-                      <span class:v2-owed={g.cents > 0} class:v2-owe={g.cents < 0}>
-                        {g.cents > 0 ? 'owes you' : 'you owe'} {formatMoney(g.cents, g.currency)}
-                      </span>
-                    </button>
-                  </li>
-                {/each}
-                <li class="settle-row">
-                  <button class="v2-pill primary settle" onclick={() => onSettle(f.pubkey, f.name)}>
-                    Settle up with {f.name.split(' ')[0]}
-                  </button>
-                </li>
-              </ul>
+              <div class="detail">
+                <ul class="breakdown" aria-label="Groups with {f.name}">
+                  {#each f.groups as g (`${g.groupId}:${g.currency}`)}
+                    <li>
+                      <button class="line" onclick={() => onOpenGroup(g.groupId)}>
+                        <span class="v2-tile {tileStyleFor(g.groupId)} gicon"><GroupIcon name={g.groupName} size={16} /></span>
+                        <span class="gname">{g.groupName}</span>
+                        <span class="gamt" class:v2-owed={g.cents > 0} class:v2-owe={g.cents < 0}>
+                          <span class="gl">{g.cents > 0 ? 'owes you' : 'you owe'}</span>
+                          <span class="gv">{formatMoney(g.cents, g.currency)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+                <button class="v2-pill primary settle" onclick={() => onSettle(f.pubkey, f.name)}>
+                  Settle up with {f.name.split(' ')[0]}
+                </button>
+              </div>
             {/if}
           </div>
         {/each}
@@ -127,20 +130,32 @@
 <style>
   .friend + .friend { border-top: 1px solid var(--rule); }
   .head { cursor: pointer; color: var(--ink); }
-  .head:hover { background: var(--surface-2); }
+  /* Only with a real mouse: phones keep :hover on the last tapped row, which left it grey. */
+  @media (hover: hover) { .head:hover { background: var(--surface-2); } }
+  .head:active { background: var(--surface-2); }
   .grow { display: flex; flex-direction: column; }
   .amt { display: flex; flex-direction: column; align-items: flex-end; }
   .chev { color: var(--ink-3); flex: none; transition: transform var(--t-std) var(--ease); }
   .expanded .chev { transform: rotate(180deg); }
-  .breakdown { list-style: none; margin: 0; padding: 0 16px 12px 70px; }
-  .line {
-    width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; min-height: 44px;
-    border: 0; border-top: 1px solid var(--rule); background: none; cursor: pointer; font-size: 14px; color: var(--ink-2); text-align: left;
+  /* Opened friend: their groups in an outlined box, then a full-width Settle button. */
+  .detail { padding: 0 16px 16px; }
+  .breakdown {
+    list-style: none; margin: 0; padding: 0 14px;
+    border-radius: var(--r-md, 16px);
+    /* Light cards have no border colour (transparent), so the divider colour sits underneath as a fallback. */
+    box-shadow: inset 0 0 0 1px var(--card-border), inset 0 0 0 1px var(--rule);
   }
-  .line .gname { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .line span:last-child { flex: none; font-weight: 600; }
-  .settle-row { padding-top: 10px; border-top: 1px solid var(--rule); }
-  .settle { width: 100%; height: 44px; flex: none; }
+  .breakdown li + li .line { border-top: 1px solid var(--rule); }
+  .line {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; min-height: 56px;
+    border: 0; background: none; cursor: pointer; color: var(--ink); text-align: left; font: inherit;
+  }
+  .gicon { width: 32px; height: 32px; }
+  .gname { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gamt { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+  .gl { font-size: 12px; font-weight: 500; }
+  .gv { font-size: 15px; font-weight: 600; }
+  .settle { width: 100%; height: 48px; flex: none; margin-top: 14px; }
   .skel { height: 200px; background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border); }
   @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 </style>
