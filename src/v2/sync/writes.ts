@@ -12,6 +12,7 @@ import { db } from '../../infrastructure/db/SliceWyseDatabase';
 import { applyGroupEvent } from './applyGroupEvent';
 import { groupEventIntent, type GroupEventInput, type GroupEventType } from './GroupEvents';
 import { currentSync, startSync, syncNow } from './syncRuntime';
+import { IS_NATIVE_APP, PUBLIC_APP_URL } from '../app-info';
 import { UserError } from '../userError';
 
 export class NeedsEncryptedSyncError extends UserError {
@@ -184,6 +185,6 @@ export async function createInviteLink(groupId: string): Promise<string> {
   if (!(await isEncryptedGroup(groupId))) {
     throw new UserError('This group was made with an earlier version and can’t be shared. Make a new group to invite people.');
   }
-  const appUrl = `${location.origin}${location.pathname}`;
+  const appUrl = IS_NATIVE_APP ? PUBLIC_APP_URL : `${location.origin}${location.pathname}`;
   return (await sync.createInvite(groupId, appUrl)).link;
 }

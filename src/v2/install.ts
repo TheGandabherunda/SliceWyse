@@ -7,6 +7,8 @@
  * app is running installed, or after the person dismisses the card.
  */
 
+import { IS_NATIVE_APP } from './app-info';
+
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -52,7 +54,7 @@ export function dismissInstall(storage: Pick<Storage, 'setItem'> = localStorage)
 }
 
 export function currentOffer(): InstallOffer {
-  if (installed || isStandalone() || wasDismissed()) return { kind: 'none' };
+  if (IS_NATIVE_APP || installed || isStandalone() || wasDismissed()) return { kind: 'none' };
   if (deferred) return { kind: 'prompt' };
   if (isIosSafari()) return { kind: 'ios' };
   return { kind: 'none' };

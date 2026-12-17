@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -47,6 +47,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },
+      // The Android app ships every file inside the APK, so it needs no offline worker.
+      disable: mode === 'android',
     }),
   ],
   test: {
@@ -56,4 +58,4 @@ export default defineConfig({
     exclude: ['tests/e2e/**'],
     setupFiles: ['tests/setup/noNetwork.ts'],
   },
-});
+}));

@@ -62,6 +62,11 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
 // Before mounting: Chrome fires its "can install" event early, and the Home card needs it.
 captureInstallPrompt();
 
+// Android app: the phone's Back gesture and share sheet (not part of the web build).
+// Checks the build mode directly, not IS_NATIVE_APP: only a check written here is replaced at
+// build time and lets the website build drop the Android code (tests/unit/web-build.test.ts).
+if (import.meta.env.MODE === 'android') await import('./native-android');
+
 const app = mount(App, {
   target: document.getElementById('app')!,
 });
