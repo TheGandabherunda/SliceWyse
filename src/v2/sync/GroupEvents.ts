@@ -19,6 +19,7 @@ import {
   SettlementCreatedPayloadSchema,
   SettlementDeletedPayloadSchema,
 } from '../../domain/events/EventSchemas';
+import { AvatarSchema } from '../../domain/value-objects/Avatar';
 
 export const GROUP_EVENT_KIND = 31500;
 export const GROUP_EVENT_VERSION = 1;
@@ -79,6 +80,11 @@ export const MemberProfileUpdatedPayloadSchema = z.object({
   pubkey: hex64,
   displayName: z.string().trim().min(1).max(40),
   updatedAt: z.number().int().positive(),
+  /**
+   * Their avatar now: null = back to initials. Missing (an older app, or a name-only change from
+   * one) leaves the avatar as it is. A value that doesn't parse is treated as missing.
+   */
+  avatar: AvatarSchema.nullable().optional().catch(undefined),
 });
 
 const schemas = {

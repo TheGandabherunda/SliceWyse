@@ -5,6 +5,7 @@ import type { Group } from '../../domain/entities/Group';
 import type { Expense } from '../../domain/entities/Expense';
 import type { Settlement } from '../../domain/entities/Settlement';
 import { netForMember, type NetByCurrency } from './viewModel';
+import { rememberAvatars } from './avatars/store.svelte';
 
 /** Reads for the v2 screens. Sync still writes through the existing repositories. */
 const groupRepo = new DexieGroupRepository();
@@ -26,6 +27,7 @@ export interface GroupData {
 
 export async function loadGroupSummaries(me: string): Promise<GroupSummary[]> {
   const groups = await groupRepo.getAllGroups();
+  rememberAvatars(groups);
   const summaries = await Promise.all(
     groups.map(async (group) => {
       const [expenses, settlements] = await Promise.all([
@@ -44,6 +46,7 @@ export async function loadGroupSummaries(me: string): Promise<GroupSummary[]> {
 export async function loadGroup(groupId: string): Promise<GroupData | null> {
   const group = await groupRepo.getGroupById(groupId);
   if (!group) return null;
+  rememberAvatars([group]);
   const [expenses, settlements] = await Promise.all([
     expenseRepo.getExpensesByGroupId(groupId),
     settlementRepo.getSettlementsByGroupId(groupId),
@@ -54,6 +57,7 @@ export async function loadGroup(groupId: string): Promise<GroupData | null> {
 /** Every group on this device with its records, for the Activity and Friends tabs. */
 export async function loadAllGroups(): Promise<GroupData[]> {
   const groups = await groupRepo.getAllGroups();
+  rememberAvatars(groups);
   return Promise.all(
     groups.map(async (group) => {
       const [expenses, settlements] = await Promise.all([

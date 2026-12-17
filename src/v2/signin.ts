@@ -15,6 +15,7 @@ import { identityService } from '../infrastructure/identity/IdentityService';
 import { checkDisplayName, restoreBackup } from './profile';
 import { MissingEncryptionError, type Nip07, type RemoteSignerConnection } from './sync/signers';
 import { UserError } from './userError';
+import { AvatarSchema, type Avatar } from '../domain/value-objects/Avatar';
 
 /** A name for the account: what they typed, or a neutral placeholder they can change on You. */
 function nameOrDefault(input: string | undefined, fallback: string): string {
@@ -124,9 +125,10 @@ export async function signInWithPrivateKey(key: string, displayName?: string): P
   }
 }
 
-/** Creates a brand-new account on this device. */
-export async function createAccount(displayName: string): Promise<IdentityRecord> {
+/** Creates a brand-new account on this device, with the avatar picked on the name screen (or initials). */
+export async function createAccount(displayName: string, avatar: Avatar | null = null): Promise<IdentityRecord> {
   const name = checkDisplayName(displayName);
   if (!name.ok) throw new UserError(name.problem);
-  return identityService.generateIdentity(name.value);
+  const checked = avatar === null ? null : AvatarSchema.safeParse(avatar);
+  return identityService.generateIdentity(name.value, checked?.success ? checked.data : null);
 }

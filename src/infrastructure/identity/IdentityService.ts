@@ -3,6 +3,7 @@ import { bytesToHex, hexToBytes } from 'nostr-tools/utils';
 import * as nip19 from 'nostr-tools/nip19';
 import { SimplePool } from 'nostr-tools/pool';
 import { db, type IdentityRecord } from '../db/SliceWyseDatabase';
+import type { Avatar } from '../../domain/value-objects/Avatar';
 
 /** Relays that serve most people's Nostr profiles (kind 0), used to fill in a name on sign-in. */
 const PROFILE_RELAYS = ['wss://purplepag.es', 'wss://relay.primal.net', 'wss://nos.lol'];
@@ -25,7 +26,7 @@ declare global {
 /** The signed-in account on this device: creating it, importing it, and its display name. */
 export class IdentityService {
   /** Creates a new Nostr key on this device and makes it the signed-in account. */
-  async generateIdentity(displayName: string): Promise<IdentityRecord> {
+  async generateIdentity(displayName: string, avatar: Avatar | null = null): Promise<IdentityRecord> {
     if (!displayName || displayName.trim().length === 0) {
       throw new Error('Display name is required');
     }
@@ -35,6 +36,7 @@ export class IdentityService {
       pubkey: getPublicKey(secretKeyBytes),
       secretKey: bytesToHex(secretKeyBytes),
       displayName: displayName.trim(),
+      avatar,
       isExtension: false,
       isCurrent: 1,
       createdAt: Date.now(),

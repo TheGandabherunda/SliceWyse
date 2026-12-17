@@ -103,6 +103,8 @@ export class MemoryGroupStore implements GroupStore {
         if (e.payload.updatedAt > (this.nameChangedAt.get(key) ?? 0)) {
           const m = this.groups.get(groupId)!.members.find((x) => x.pubkey === e.payload.pubkey)!;
           m.displayName = e.payload.displayName.trim();
+          // Like the app: an update without an avatar (older app) keeps it; null clears it.
+          if (e.payload.avatar !== undefined) m.avatar = e.payload.avatar;
           this.nameChangedAt.set(key, e.payload.updatedAt);
         }
         break;
@@ -149,6 +151,11 @@ export class MemoryGroupStore implements GroupStore {
 
   memberName(groupId: string, pubkey: string): string | undefined {
     return this.groups.get(groupId)?.members.find((m) => m.pubkey === pubkey)?.displayName;
+  }
+
+  /** The member's avatar, or null for initials. */
+  memberAvatar(groupId: string, pubkey: string): unknown {
+    return this.groups.get(groupId)?.members.find((m) => m.pubkey === pubkey)?.avatar ?? null;
   }
 
   expenseTitles(groupId: string): string[] {

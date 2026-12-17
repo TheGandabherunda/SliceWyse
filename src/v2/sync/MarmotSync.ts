@@ -27,6 +27,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { z } from 'zod';
 import type { AccountSigner } from './signers';
 import { cryptoProvider } from './cryptoProvider';
+import { AvatarSchema, type Avatar } from '../../domain/value-objects/Avatar';
 import {
   decodeGroupEvent,
   groupEventIntent,
@@ -104,6 +105,8 @@ export interface MarmotSyncOptions {
   /** The account's public key (hex). Known up front so nothing waits on the signer to start. */
   pubkey: string;
   displayName: string;
+  /** The avatar this person picked (null: initials). Shared only inside groups. */
+  avatar?: Avatar | null;
   network: NostrNetworkInterface;
   relays: string[];
   clientId: string;
@@ -116,6 +119,8 @@ export interface MarmotSyncOptions {
 const JoinRequestSchema = z.object({
   v: z.literal(1),
   displayName: z.string().min(1).max(60),
+  /** Optional: older apps don't send it, and a bad one is ignored rather than refusing the request. */
+  avatar: AvatarSchema.nullable().optional().catch(undefined),
   keyPackage: z.object({
     id: z.string(),
     pubkey: z.string(),
@@ -240,7 +245,7 @@ export class MarmotSync {
       groupId,
       name,
       currency,
-      members: [{ pubkey: this.pubkey, displayName: this.opts.displayName, joinedAt: at }],
+      members: [{ pubkey: this.pubkey, displayName: this.opts.displayName, joinedAt: at, ...(this.opts.avatar ? { avatar: this.opts.avatar } : {}) }],
       createdAt: at,
       keyVersion: 1,
       parentEventIds: [],
@@ -320,11 +325,21 @@ export class MarmotSync {
    * now on. Changes that can't be sent yet wait in the outbox. Returns how many groups.
    */
   async shareDisplayName(displayName: string): Promise<number> {
+    return this.shareProfile(displayName, this.opts.avatar ?? null);
+  }
+
+  /**
+   * Tells every group we're in our name and avatar as they are now (null avatar: initials). Each
+   * update carries the whole profile, so the newest one wins outright. Also used for new join
+   * requests from now on. Returns how many groups.
+   */
+  async shareProfile(displayName: string, avatar: Avatar | null): Promise<number> {
     this.opts.displayName = displayName;
+    this.opts.avatar = avatar;
     const updatedAt = this.now();
     let count = 0;
     for (const groupId of (await this.client.groups.listIds()).map(asHexId)) {
-      await this.send(groupId, 'MEMBER_PROFILE_UPDATED', { groupId, pubkey: this.pubkey, displayName, updatedAt });
+      await this.send(groupId, 'MEMBER_PROFILE_UPDATED', { groupId, pubkey: this.pubkey, displayName, updatedAt, avatar });
       count++;
     }
     return count;
@@ -377,7 +392,12 @@ export class MarmotSync {
     const kpEvent = await this.publishedKeyPackage(slot, relays, created.published);
     if (!kpEvent) throw new UserError('Could not publish your joining details. Check your connection and try again.');
 
-    const body = JSON.stringify({ v: 1, displayName: this.opts.displayName, keyPackage: kpEvent });
+    const body = JSON.stringify({
+      v: 1,
+      displayName: this.opts.displayName,
+      ...(this.opts.avatar ? { avatar: this.opts.avatar } : {}),
+      keyPackage: kpEvent,
+    });
     const content = nip44.v2.encrypt(body, hexToBytes(keys.keyHex));
     const request = await this.signer.signEvent({
       kind: JOIN_REQUEST_KIND,
@@ -577,7 +597,7 @@ export class MarmotSync {
         const wait = admitDelay(others, this.pubkey, invite.createdBy, req.id);
         if (wait === null || this.now() < req.created_at * 1000 + wait) continue;
         try {
-          await this.admit(invite, req.pubkey, joiner.displayName, joiner.keyPackage as unknown as NostrEvent);
+          await this.admit(invite, req.pubkey, joiner.displayName, joiner.keyPackage as unknown as NostrEvent, joiner.avatar ?? null);
           result.admitted.push({ groupId: invite.groupId, pubkey: req.pubkey });
         } catch (e) {
           // Another member may have admitted them at the same moment; the next tick will see it.
@@ -610,7 +630,13 @@ export class MarmotSync {
     }
   }
 
-  private async admit(invite: KnownInvite, pubkey: string, displayName: string, keyPackage: NostrEvent): Promise<void> {
+  private async admit(
+    invite: KnownInvite,
+    pubkey: string,
+    displayName: string,
+    keyPackage: NostrEvent,
+    avatar: Avatar | null = null,
+  ): Promise<void> {
     const groupId = invite.groupId;
     const before = await this.group(groupId);
     if (getPubkeyLeafNodes(before.state, pubkey).length === 0) {
@@ -634,7 +660,11 @@ export class MarmotSync {
 
     const joinedAt = this.now();
     if (!(await this.opts.groupStore.memberPubkeys(groupId)).includes(pubkey)) {
-      await this.send(groupId, 'MEMBERSHIP_ADDED', { groupId, member: { pubkey, displayName, joinedAt }, parentEventIds: [] });
+      await this.send(groupId, 'MEMBERSHIP_ADDED', {
+        groupId,
+        member: { pubkey, displayName, joinedAt, ...(avatar ? { avatar } : {}) },
+        parentEventIds: [],
+      });
     }
     const snapshot = await this.opts.groupStore.snapshot(groupId);
     if (snapshot) await this.send(groupId, 'GROUP_SNAPSHOT', { ...snapshot, admitted: { pubkey, inviteHash: invite.hash } });

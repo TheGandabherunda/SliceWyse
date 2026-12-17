@@ -1,20 +1,26 @@
 import { z } from 'zod';
+import { AvatarSchema } from '../value-objects/Avatar';
 
 /** Keep in step with SplitType in src/domain/entities/Expense.ts. */
 export const SPLIT_TYPES = ['EQUAL', 'EXACT', 'PERCENTAGE', 'SHARES', 'ADJUSTMENT'] as const;
+
+/**
+ * A member as described inside a group. `avatar` is optional so older apps (which drop fields they
+ * don't know) keep working; an avatar that doesn't parse is dropped rather than rejecting the member.
+ */
+export const GroupMemberSchema = z.object({
+  pubkey: z.string().min(1),
+  displayName: z.string().min(1),
+  joinedAt: z.number(),
+  avatar: AvatarSchema.nullable().optional().catch(undefined),
+});
 
 export const GroupCreatedPayloadSchema = z.object({
   type: z.literal('GROUP_CREATED'),
   groupId: z.string().min(1),
   name: z.string().min(1),
   currency: z.string().min(1),
-  members: z.array(
-    z.object({
-      pubkey: z.string().min(1),
-      displayName: z.string().min(1),
-      joinedAt: z.number(),
-    })
-  ),
+  members: z.array(GroupMemberSchema),
   keyVersion: z.number().int().positive().default(1),
   parentEventIds: z.array(z.string()).default([]),
   createdAt: z.number(),
@@ -33,11 +39,7 @@ export const GroupUpdatedPayloadSchema = z.object({
 export const MembershipAddedPayloadSchema = z.object({
   type: z.literal('MEMBERSHIP_ADDED'),
   groupId: z.string().min(1),
-  member: z.object({
-    pubkey: z.string().min(1),
-    displayName: z.string().min(1),
-    joinedAt: z.number(),
-  }),
+  member: GroupMemberSchema,
   keyVersion: z.number().int().positive().optional(),
   parentEventIds: z.array(z.string()).default([]),
 });

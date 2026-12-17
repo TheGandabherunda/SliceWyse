@@ -1,10 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { SplitType } from '../../domain/entities/Expense';
+import type { Avatar } from '../../domain/value-objects/Avatar';
 
 export interface IdentityRecord {
   pubkey: string; // 64-char hex
   secretKey?: string; // Hex secret key if locally generated/imported
   displayName: string;
+  /** The avatar this person picked (null or missing: initials). Shared only inside groups. */
+  avatar?: Avatar | null;
   isExtension: boolean; // true if NIP-07 extension
   /**
    * Remote signer (NIP-46: Amber, nsec.app, nsecBunker). The account key stays in that app;
@@ -29,6 +32,8 @@ export interface MemberRecord {
   pubkey: string;
   displayName: string;
   joinedAt: number;
+  /** Not indexed, so adding it needed no database version change. */
+  avatar?: Avatar | null;
 }
 
 export interface ExpenseRecord {

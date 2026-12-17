@@ -3,8 +3,11 @@
   import Avatar from '../components/Avatar.svelte';
   import { nip19 } from 'nostr-tools';
   import { checkDisplayName, checkPaymentLink, checkUpiId } from '../../profile';
-  import { changeMyName } from '../../account';
+  import { changeMyAvatar, changeMyName } from '../../account';
   import { currentSync, startSync } from '../../sync/syncRuntime';
+  import AvatarPicker from '../components/AvatarPicker.svelte';
+  import { avatarOf, setMyAvatar } from '../avatars/store.svelte';
+  import type { Avatar as AvatarValue } from '../../../domain/value-objects/Avatar';
 
   interface Props {
     me: string;
@@ -75,6 +78,31 @@
     }
   }
 
+  // --- avatar: picked from the presets, saved and shared to every group straight away
+  let picking = $state(false);
+  let avatarStatus = $state('');
+  let avatarProblem = $state('');
+  let avatarSaving = $state(false);
+  const myAvatar = $derived(avatarOf(me));
+
+  async function pickAvatar(a: AvatarValue | null) {
+    if (avatarSaving) return;
+    const before = myAvatar;
+    setMyAvatar(me, a);
+    avatarProblem = '';
+    avatarStatus = '';
+    avatarSaving = true;
+    try {
+      const r = await changeMyAvatar(a);
+      avatarStatus = r.groups === 0 ? 'Saved.' : `Saved and shared with ${r.groups} ${r.groups === 1 ? 'group' : 'groups'}.`;
+    } catch (e) {
+      setMyAvatar(me, before);
+      avatarProblem = messageFor(e, 'Couldn’t save your avatar.');
+    } finally {
+      avatarSaving = false;
+    }
+  }
+
   // --- getting paid
   let upiId = $state(saved.upiId ?? '');
   let paymentLink = $state(saved.paymentLink ?? '');
@@ -120,10 +148,30 @@
   <!-- Profile -->
   <section class="card profile" aria-labelledby="name-h">
     <div class="who">
-      <Avatar pubkey={me} name={name || myName} />
-      <h2 id="name-h" class="v2-label">Your name</h2>
+      <button
+        class="av-btn"
+        type="button"
+        aria-label="Change avatar"
+        aria-expanded={picking}
+        aria-controls="avatar-picker"
+        onclick={() => (picking = !picking)}>
+        <Avatar pubkey={me} name={name || myName} size="lg" />
+      </button>
+      <div class="who-text">
+        <h2 id="name-h" class="v2-label">Your name</h2>
+        <p class="v2-cap help">Only people in your groups see this, and your avatar.</p>
+      </div>
+      <button class="v2-pill quiet change" type="button" aria-expanded={picking} aria-controls="avatar-picker" onclick={() => (picking = !picking)}>
+        {picking ? 'Done' : 'Change avatar'}
+      </button>
     </div>
-    <p class="v2-cap help">Only people in your groups see this.</p>
+    {#if picking}
+      <div id="avatar-picker" class="picker-wrap">
+        <AvatarPicker name={name || myName} value={myAvatar} onchange={pickAvatar} />
+      </div>
+    {/if}
+    {#if avatarProblem}<p class="v2-cap err" role="alert">{avatarProblem}</p>{/if}
+    {#if avatarSaving}<p class="v2-cap status" role="status">Saving…</p>{:else if avatarStatus}<p class="v2-cap status" role="status">{avatarStatus}</p>{/if}
     <div class="row-field">
       <input
         class="input"
@@ -215,6 +263,11 @@
   }
   .card:first-of-type { margin-top: 0; }
   .who { display: flex; align-items: center; gap: 12px; }
+  .who-text { flex: 1; min-width: 0; }
+  .av-btn { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; flex: none; }
+  .av-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .change { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .picker-wrap { margin-top: 16px; }
   .help { margin: 4px 0 0; }
   .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 14px 2px 6px; }
   .opt { font-weight: 500; color: var(--ink-3); }

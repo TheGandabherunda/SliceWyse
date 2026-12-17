@@ -3,6 +3,7 @@
   import { identityService } from './infrastructure/identity/IdentityService';
   import Welcome from './v2/ui/screens/Welcome.svelte';
   import AppShell from './v2/ui/AppShell.svelte';
+  import { setMyAvatar } from './v2/ui/avatars/store.svelte';
 
   let hasIdentity = $state<boolean | null>(null);
   let me = $state<{ pubkey: string; name: string } | null>(null);
@@ -19,6 +20,7 @@
     const identity = await identityService.getCurrentIdentity();
     hasIdentity = Boolean(identity);
     me = identity ? { pubkey: identity.pubkey, name: identity.displayName } : null;
+    if (identity) setMyAvatar(identity.pubkey, identity.avatar ?? null);
   }
 
   onMount(() => {

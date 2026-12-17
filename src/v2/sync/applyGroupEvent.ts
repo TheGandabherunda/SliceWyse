@@ -192,14 +192,18 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
     }
     case 'MEMBER_PROFILE_UPDATED': {
       const p = event.payload;
-      // Only the person themself can change their name, and the newest change wins.
+      // Only the person themself can change their name or avatar, and the newest change wins.
       if (p.pubkey !== event.author) return 'rejected';
       if (!current || !isMember(current, event.author)) return 'waiting';
       if (p.updatedAt <= (await lastProfileUpdateAt(groupId, p.pubkey))) {
         changed = false;
         break;
       }
-      await db.members.where('[groupId+pubkey]').equals([groupId, p.pubkey]).modify({ displayName: p.displayName.trim() });
+      // An update without an avatar (from an older app) leaves the avatar as it is; null clears it.
+      await db.members
+        .where('[groupId+pubkey]')
+        .equals([groupId, p.pubkey])
+        .modify({ displayName: p.displayName.trim(), ...(p.avatar !== undefined ? { avatar: p.avatar } : {}) });
       break;
     }
     case 'GROUP_UPDATED': {

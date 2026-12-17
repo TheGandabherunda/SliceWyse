@@ -41,6 +41,7 @@ export class DexieGroupRepository {
             pubkey: member.pubkey.value,
             displayName: member.displayName,
             joinedAt: member.joinedAt,
+            avatar: member.avatar,
           };
           await db.members.add(memberRecord);
         }
@@ -63,20 +64,24 @@ export class DexieGroupRepository {
 
     const members = memberRecords.map((m) => {
       let displayName = m.displayName;
+      let avatar = m.avatar ?? null;
+      const isMe = !!currentIdentity && m.pubkey.toLowerCase() === currentIdentity.pubkey.toLowerCase();
       if (
-        currentIdentity &&
-        m.pubkey.toLowerCase() === currentIdentity.pubkey.toLowerCase() &&
+        isMe &&
         currentIdentity.displayName &&
         currentIdentity.displayName !== 'Nostr User' &&
         currentIdentity.displayName !== 'Nostr Extension User'
       ) {
         displayName = currentIdentity.displayName;
       }
+      // Your own avatar is whatever you picked last on this phone, even before groups have it.
+      if (isMe && currentIdentity.avatar !== undefined) avatar = currentIdentity.avatar ?? null;
 
       return new Member({
         pubkey: new Pubkey(m.pubkey),
         displayName,
         joinedAt: m.joinedAt,
+        avatar,
       });
     });
 

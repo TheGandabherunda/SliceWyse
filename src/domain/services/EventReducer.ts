@@ -27,6 +27,7 @@ export class EventReducer {
           pubkey: new Pubkey(m.pubkey),
           displayName: m.displayName,
           joinedAt: m.joinedAt ?? createdAt,
+          avatar: m.avatar ?? null,
         })
     );
 
@@ -62,6 +63,7 @@ export class EventReducer {
       pubkey: new Pubkey(payload.member.pubkey),
       displayName: payload.member.displayName,
       joinedAt: payload.member.joinedAt ?? currentGroup.updatedAt,
+      avatar: payload.member.avatar ?? null,
     });
 
     const updatedMembers = [

@@ -38,7 +38,12 @@ export class DexieGroupStore implements GroupStore {
         groupId,
         name: group.name,
         currency: group.currency,
-        members: group.members.map((m) => ({ pubkey: m.pubkey.value, displayName: m.displayName, joinedAt: m.joinedAt })),
+        members: group.members.map((m) => ({
+          pubkey: m.pubkey.value,
+          displayName: m.displayName,
+          joinedAt: m.joinedAt,
+          ...(m.avatar ? { avatar: m.avatar } : {}),
+        })),
         keyVersion: 1,
         parentEventIds: [],
         createdAt: group.createdAt,

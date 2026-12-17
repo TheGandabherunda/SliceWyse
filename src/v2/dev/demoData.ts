@@ -14,13 +14,15 @@ import { Expense } from '../../domain/entities/Expense';
 import { Settlement } from '../../domain/entities/Settlement';
 import { Money } from '../../domain/value-objects/Money';
 import { Pubkey } from '../../domain/value-objects/Pubkey';
+import type { Avatar } from '../../domain/value-objects/Avatar';
 
-const people = {
-  aditi: { pk: '1'.repeat(64), name: 'Aditi Rao' },
-  karan: { pk: '2'.repeat(64), name: 'Karan Mehta' },
-  priya: { pk: '3'.repeat(64), name: 'Priya Nair' },
+// A mix of avatars, and one person (Sameer) still on initials, so screens show both.
+const people: Record<string, { pk: string; name: string; avatar?: Avatar }> = {
+  aditi: { pk: '1'.repeat(64), name: 'Aditi Rao', avatar: { set: 'face', id: 'f-bun' } },
+  karan: { pk: '2'.repeat(64), name: 'Karan Mehta', avatar: { set: 'animal', id: 'tiger' } },
+  priya: { pk: '3'.repeat(64), name: 'Priya Nair', avatar: { set: 'food', id: '🥭', bg: 'mint' } },
   sameer: { pk: '4'.repeat(64), name: 'Sameer Joshi' },
-  rhea: { pk: '5'.repeat(64), name: 'Rhea Varma' },
+  rhea: { pk: '5'.repeat(64), name: 'Rhea Varma', avatar: { set: 'emoji', id: '🎸', bg: 'lilac' } },
 };
 
 const DAY = 86_400_000;
@@ -36,13 +38,14 @@ export async function loadDemoData(): Promise<void> {
   const now = Date.now();
   const mine = me.pubkey;
 
-  const member = (pk: string, name: string) => new Member({ pubkey: new Pubkey(pk), displayName: name, joinedAt: now - 30 * DAY });
-  const makeGroup = async (id: string, name: string, others: Array<{ pk: string; name: string }>) => {
+  const member = (pk: string, name: string, avatar?: Avatar | null) =>
+    new Member({ pubkey: new Pubkey(pk), displayName: name, joinedAt: now - 30 * DAY, avatar });
+  const makeGroup = async (id: string, name: string, others: Array<{ pk: string; name: string; avatar?: Avatar }>) => {
     const g = new Group({
       id,
       name,
       currency: 'INR',
-      members: [member(mine, me!.displayName), ...others.map((o) => member(o.pk, o.name))],
+      members: [member(mine, me!.displayName, me!.avatar), ...others.map((o) => member(o.pk, o.name, o.avatar))],
       createdAt: now - 30 * DAY,
       updatedAt: now - 30 * DAY,
     });

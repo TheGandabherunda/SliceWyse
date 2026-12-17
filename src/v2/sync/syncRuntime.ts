@@ -106,6 +106,7 @@ async function start(): Promise<MarmotSync | null> {
     signer,
     pubkey: identity.pubkey,
     displayName: identity.displayName,
+    avatar: identity.avatar ?? null,
     network: new PoolNetwork({ fallbackRelays: relays }),
     relays,
     clientId: clientIdFor(identity.pubkey),

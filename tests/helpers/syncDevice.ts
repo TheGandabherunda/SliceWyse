@@ -7,6 +7,7 @@ import { MarmotSync, type MarmotStores } from '../../src/v2/sync/MarmotSync';
 import { localSigner } from '../../src/v2/sync/signers';
 import { MarmotDatabase, marmotStores } from '../../src/v2/sync/IdbKeyValueStore';
 import { MemoryGroupStore } from './memoryGroupStore';
+import type { Avatar } from '../../src/domain/value-objects/Avatar';
 import { FakeRelay, TEST_RELAY, fakeNetwork } from './marmotHarness';
 
 export interface Device {
@@ -62,7 +63,13 @@ export function advanceClock(ms: number): void {
 export function makeDevice(
   relay: FakeRelay,
   name: string,
-  opts: { persistent?: boolean; secretKeyHex?: string; hidden?: Set<string>; offline?: { value: boolean } } = {},
+  opts: {
+    persistent?: boolean;
+    secretKeyHex?: string;
+    hidden?: Set<string>;
+    offline?: { value: boolean };
+    avatar?: Avatar | null;
+  } = {},
 ): Device {
   const secretKeyHex = opts.secretKeyHex ?? bytesToHex(generateSecretKey());
   const pubkey = getPublicKey(hexToBytes(secretKeyHex));
@@ -82,6 +89,7 @@ export function makeDevice(
       signer: localSigner(secretKeyHex),
       pubkey,
       displayName: name,
+      avatar: opts.avatar ?? null,
       network: opts.offline
         ? switchableNetwork(fakeNetwork(relay), opts.offline)
         : opts.hidden

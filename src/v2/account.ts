@@ -6,6 +6,7 @@ import { db } from '../infrastructure/db/SliceWyseDatabase';
 import { identityService } from '../infrastructure/identity/IdentityService';
 import { currentSync, startSync, stopSync } from './sync/syncRuntime';
 import { UserError } from './userError';
+import { AvatarSchema, type Avatar } from '../domain/value-objects/Avatar';
 
 export interface NameChangeResult {
   /** Groups told about the new name (or queued to be, if offline). */
@@ -22,7 +23,22 @@ export async function changeMyName(name: string): Promise<NameChangeResult> {
   if (!identity) throw new UserError('Not signed in');
 
   const sync = currentSync() ?? (await startSync());
-  const groups = sync ? await sync.shareDisplayName(name) : 0;
+  const groups = sync ? await sync.shareProfile(name, identity.avatar ?? null) : 0;
+  return { groups };
+}
+
+/**
+ * Saves the avatar on this phone and tells every group, the same way as a name change. Null goes
+ * back to initials. Only ever shared inside encrypted groups, never on the public Nostr profile.
+ */
+export async function changeMyAvatar(avatar: Avatar | null): Promise<NameChangeResult> {
+  const checked = avatar === null ? null : AvatarSchema.parse(avatar);
+  const identity = await identityService.getCurrentIdentity();
+  if (!identity) throw new UserError('Not signed in');
+  await db.identities.update(identity.pubkey, { avatar: checked });
+
+  const sync = currentSync() ?? (await startSync());
+  const groups = sync ? await sync.shareProfile(identity.displayName, checked) : 0;
   return { groups };
 }
 

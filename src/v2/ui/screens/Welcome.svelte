@@ -12,6 +12,9 @@
     signInWithPrivateKey,
   } from '../../signin';
   import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
+  import type { Avatar as AvatarValue } from '../../../domain/value-objects/Avatar';
+  import Avatar from '../components/Avatar.svelte';
+  import AvatarPicker from '../components/AvatarPicker.svelte';
 
   interface Props {
     /** Called once an account exists on this device. */
@@ -34,6 +37,8 @@
   const hasExtension = !!detectExtension();
 
   let name = $state('');
+  /** The avatar picked on the name screen; null keeps initials. */
+  let avatar = $state<AvatarValue | null>(null);
   let nameProblem = $state('');
   let problem = $state('');
   let busy = $state(false);
@@ -285,8 +290,18 @@
     <main class="page">
       <header class="v2-topbar">{@render back('welcome')}</header>
       <h1 class="display title">What should people call you?</h1>
-      <form class="form" onsubmit={(e) => run(e, () => createAccount(name))} novalidate>
+      <form class="form" onsubmit={(e) => run(e, () => createAccount(name, avatar))} novalidate>
         {@render nameField('display-name-input')}
+        <section class="avatar-pick" aria-labelledby="avatar-h">
+          <div class="avatar-head">
+            <Avatar pubkey="" name={name || '?'} size="lg" {avatar} />
+            <div>
+              <h2 id="avatar-h" class="avatar-title">Pick an avatar</h2>
+              <p class="v2-cap">Optional. Only people in your groups see it.</p>
+            </div>
+          </div>
+          <AvatarPicker {name} value={avatar} onchange={(a) => (avatar = a)} />
+        </section>
         {@render submit('Continue', 'Setting up…')}
       </form>
     </main>
@@ -541,6 +556,10 @@
   .err { color: var(--owe); margin: 6px 2px 0; }
   .problem { margin: 16px 2px 0; }
   .form .go { margin-top: 24px; }
+  .avatar-pick { margin-top: 24px; display: flex; flex-direction: column; gap: 14px; }
+  .avatar-head { display: flex; align-items: center; gap: 14px; }
+  .avatar-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); }
+  .avatar-head .v2-cap { margin: 2px 0 0; }
   .options { margin-top: 16px; }
   .option { cursor: pointer; color: var(--ink); min-height: 72px; }
   .option:hover { background: var(--surface-2); }
