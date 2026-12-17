@@ -141,34 +141,25 @@
   --chrome: #0a0d10;
 }
 
-/* Black (OLED): dark mode with a true-black page. Cards stay tinted with the palette (warm for
-   terracotta, cool for teal) so they belong with the accent and tiles instead of reading as flat
-   grey, and a clearer edge separates them from the black, since shadows don't show on black. */
+/* Black (OLED): dark mode where cards, lists and the bottom bar are true black like the page,
+   each marked only by a thin neutral grey outline (same for both palettes). Shadows don't show on
+   black, so the outline carries the separation. Buttons and inputs keep a dark grey fill. */
 :root[data-theme='dark'][data-black] {
   --bg: #000000;
-  --surface: #171513;
-  --surface-2: #24211e;
-  --surface-3: #35312d;
-  --rule: #2c2824;
-  --card-border: #322d29;
-  --nav-bg: #171513;
-  --shadow: 0 0 0 1px #322d29;
-  --tile4-bg: #24211e;
+  --surface: #000000;
+  --surface-2: #1c1c1c;
+  --surface-3: #2c2c2c;
+  --rule: #1f1f1f;
+  --card-border: #2a2a2a;
+  --nav-bg: #000000;
+  /* Selected tab: no pill, just the icon in the accent colour (the Activity dot stays the only dot). */
+  --nav-active: transparent;
+  --nav-active-ink: var(--accent);
+  --shadow: 0 0 0 1px #2a2a2a;
+  --tile4-bg: #1c1c1c;
   --chrome: #000000;
   --scrim: rgba(0, 0, 0, 0.78);
-  --sheet-edge: #3a3530;
-}
-
-:root[data-theme='dark'][data-black][data-palette='teal'] {
-  --surface: #12171a;
-  --surface-2: #1c2327;
-  --surface-3: #2b3439;
-  --rule: #232b30;
-  --card-border: #283137;
-  --nav-bg: #12171a;
-  --shadow: 0 0 0 1px #283137;
-  --tile4-bg: #1c2327;
-  --sheet-edge: #303a40;
+  --sheet-edge: #2e2e2e;
 }
 
 :root {
