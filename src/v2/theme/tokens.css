@@ -141,21 +141,34 @@
   --chrome: #0a0d10;
 }
 
-/* Black (OLED): dark mode with true-black page and near-black cards, both palettes.
-   Shadows don't show on black, so edges carry the separation. */
+/* Black (OLED): dark mode with a true-black page. Cards stay tinted with the palette (warm for
+   terracotta, cool for teal) so they belong with the accent and tiles instead of reading as flat
+   grey, and a clearer edge separates them from the black, since shadows don't show on black. */
 :root[data-theme='dark'][data-black] {
   --bg: #000000;
-  --surface: #121212;
-  --surface-2: #1d1d1d;
-  --surface-3: #2c2c2c;
-  --rule: #2a2a2a;
-  --card-border: #262626;
-  --nav-bg: #121212;
-  --shadow: 0 0 0 1px #262626;
-  --tile4-bg: #1d1d1d;
+  --surface: #171513;
+  --surface-2: #24211e;
+  --surface-3: #35312d;
+  --rule: #2c2824;
+  --card-border: #322d29;
+  --nav-bg: #171513;
+  --shadow: 0 0 0 1px #322d29;
+  --tile4-bg: #24211e;
   --chrome: #000000;
   --scrim: rgba(0, 0, 0, 0.78);
-  --sheet-edge: #2e2e2e;
+  --sheet-edge: #3a3530;
+}
+
+:root[data-theme='dark'][data-black][data-palette='teal'] {
+  --surface: #12171a;
+  --surface-2: #1c2327;
+  --surface-3: #2b3439;
+  --rule: #232b30;
+  --card-border: #283137;
+  --nav-bg: #12171a;
+  --shadow: 0 0 0 1px #283137;
+  --tile4-bg: #1c2327;
+  --sheet-edge: #303a40;
 }
 
 :root {

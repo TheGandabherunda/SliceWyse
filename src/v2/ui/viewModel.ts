@@ -203,3 +203,21 @@ export function initials(name: string): string {
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
 }
+
+/**
+ * Who's in a group, for the Home list: "You, Karan, Priya + 3", or "Just you so far".
+ * First names only, you first, then the others in the order they joined.
+ */
+export function memberLine(
+  members: ReadonlyArray<{ pubkey: string | { value: string }; displayName: string }>,
+  me: string,
+  shown = 3,
+): string {
+  const key = (p: string | { value: string }) => (typeof p === 'string' ? p : p.value);
+  const others = members.filter((m) => key(m.pubkey) !== me);
+  if (others.length === 0) return 'Just you so far';
+  const first = (name: string) => name.trim().split(/\s+/)[0] || 'Someone';
+  const names = ['You', ...others.map((m) => first(m.displayName))];
+  if (names.length <= shown + 1) return names.join(', ');
+  return `${names.slice(0, shown).join(', ')} + ${names.length - shown}`;
+}
