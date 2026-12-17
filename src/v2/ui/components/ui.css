@@ -1,5 +1,11 @@
 /* Shared v2 screen primitives. Loaded once from main.ts. */
 
+/* Read by screen readers, not shown (e.g. the exact amount behind a chart bar). */
+.v2-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
 /* Black theme: surfaces are true black, so bottom sheets and the panels pinned to the bottom
    (amount keypad, settle-up and join bars) need a visible outline or they melt into the page. */
 :root[data-black] .sheet { box-shadow: inset 0 0 0 1px var(--sheet-edge); }
