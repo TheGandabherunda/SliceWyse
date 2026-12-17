@@ -15,6 +15,9 @@ test('a new person can start using SliceWyse', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 
   await page.getByRole('button', { name: 'You', exact: true }).click();
-  await expect(page.getByText('About SliceWyse')).toBeVisible();
   await expect(page.getByTestId('npub')).toHaveText(/^npub1[02-9ac-hj-np-z]{58}$/);
+
+  // About moved from You to Settings when the two were split.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText('About SliceWyse')).toBeVisible();
 });

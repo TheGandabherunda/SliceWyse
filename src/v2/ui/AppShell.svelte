@@ -60,6 +60,8 @@
   let createOpen = $state(false);
   let pickGroupFor = $state<null | 'add' | 'settle'>(null);
   let pickOptions = $state<Array<{ id: string; name: string }>>([]);
+  /** Set when + or Settle up had to open a group first: closing without saving goes back here. */
+  let returnOnCancel = $state<Route | null>(null);
 
   const currentGroupId = $derived(route.name === 'home' ? null : route.id);
 
@@ -148,7 +150,16 @@
       }
       // The tab stays as it is: a group opened from Friends or Activity keeps that tab
       // highlighted, and going back lands on that tab's list again.
-      route = routeFromHash(location.hash);
+      const next = routeFromHash(location.hash);
+      route = next;
+      // Browser Back out of a group while Add expense / Settle up was open: close them, so they
+      // don't pop up again the next time a group is opened. (Checks `next`, not `route`: reading
+      // `route` here would make this effect re-run on every route change, and loop.)
+      if (next.name === 'home') {
+        addOpen = false;
+        settleOpen = false;
+        returnOnCancel = null;
+      }
     };
     sync();
     window.addEventListener('hashchange', sync);
@@ -172,9 +183,7 @@
       return;
     }
     if (groups.length === 1) {
-      go({ name: 'group', id: groups[0]!.id });
-      if (kind === 'add') addOpen = true;
-      else settleOpen = true;
+      openInGroup(groups[0]!.id, kind);
       return;
     }
     pickOptions = groups;
@@ -184,9 +193,36 @@
   function picked(id: string) {
     const kind = pickGroupFor;
     pickGroupFor = null;
+    if (kind) openInGroup(id, kind);
+  }
+
+  /** Opens Add expense / Settle up for a group from a tab; remembers the tab's screen for a cancel. */
+  function openInGroup(id: string, kind: 'add' | 'settle') {
+    returnOnCancel = route;
     go({ name: 'group', id });
     if (kind === 'add') addOpen = true;
-    else if (kind === 'settle') settleOpen = true;
+    else settleOpen = true;
+  }
+
+  /** Closed without saving: go back to where + / Settle up was tapped, if it had to open a group. */
+  function cancelled() {
+    const back = returnOnCancel;
+    returnOnCancel = null;
+    if (!back) return;
+    // The group was opened with a new history entry; step back over it so the phone's Back
+    // and the browser history stay in step, and show the old screen straight away.
+    if (location.hash) history.back();
+    route = back;
+  }
+
+  function closeAdd() {
+    addOpen = false;
+    cancelled();
+  }
+
+  function closeSettle() {
+    settleOpen = false;
+    cancelled();
   }
 
   function navigate(next: Tab) {
@@ -237,7 +273,7 @@
           inviteOpen = false;
           break;
         case 'closeSettleUp':
-          settleOpen = false;
+          closeSettle();
           break;
         case 'closeEdit':
           editingOpen = false;
@@ -246,7 +282,7 @@
           viewingId = null;
           break;
         case 'closeAdd':
-          addOpen = false;
+          closeAdd();
           break;
         case 'closeGroupPicker':
           pickGroupFor = null;
@@ -366,9 +402,11 @@
       <AddExpense
         {me}
         data={groupData}
-        onClose={() => (addOpen = false)}
+        onClose={closeAdd}
         onSaved={() => {
+          // Saved: stay on the group it was added to.
           addOpen = false;
+          returnOnCancel = null;
           afterChange();
         }}
       />
@@ -404,9 +442,10 @@
       <SettleUp
         {me}
         data={groupData}
-        onClose={() => (settleOpen = false)}
+        onClose={closeSettle}
         onSaved={() => {
           settleOpen = false;
+          returnOnCancel = null;
           afterChange();
         }}
       />
