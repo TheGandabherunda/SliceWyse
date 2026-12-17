@@ -57,7 +57,7 @@
     padding: 6px;
     border-radius: 30px;
     background: var(--nav-bg);
-    box-shadow: inset 0 0 0 1px var(--card-border), 0 6px 20px rgba(40, 30, 20, 0.1);
+    box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -110,9 +110,6 @@
     transition: background var(--t-micro) var(--ease);
   }
   .fab:hover { background: var(--accent-hover); }
-  :global([data-theme='dark']) .navbar {
-    box-shadow: inset 0 0 0 1px var(--card-border), 0 8px 24px rgba(0, 0, 0, 0.55);
-  }
   @media (prefers-reduced-motion: reduce) {
     .nav, .fab { transition: none; }
   }

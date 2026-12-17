@@ -161,7 +161,7 @@
   .page { flex: 1; overflow-y: auto; padding-bottom: 24px; }
   .who { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
   .who h1 { font-size: 30px; overflow-wrap: anywhere; }
-  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border); }
+  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow); }
   .total { padding: 20px; margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
   .big { font-size: 44px; line-height: 1.1; color: var(--ink); }
   .grow { display: flex; flex-direction: column; }

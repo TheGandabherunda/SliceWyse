@@ -53,7 +53,7 @@
   .card {
     background: var(--surface);
     border-radius: var(--r-lg);
-    box-shadow: inset 0 0 0 1px var(--card-border);
+    box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow);
     overflow: hidden;
   }
   .hero { padding: 20px; }

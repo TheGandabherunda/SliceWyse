@@ -127,7 +127,7 @@
 
 .v2-list {
   background: var(--surface); border-radius: var(--r-lg);
-  box-shadow: inset 0 0 0 1px var(--card-border); overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow); overflow: hidden;
 }
 .v2-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 64px; width: 100%; border: 0; background: none; text-align: left; }
 .v2-row + .v2-row { border-top: 1px solid var(--rule); }
@@ -152,7 +152,7 @@
 .v2-tile.t4 { background: var(--tile4-bg); color: var(--tile4-fg); }
 
 .v2-empty {
-  background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border);
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow);
   padding: 32px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .v2-empty p { color: var(--ink-2); font-size: 15px; }

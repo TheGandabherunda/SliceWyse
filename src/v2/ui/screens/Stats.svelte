@@ -68,7 +68,7 @@
 </main>
 
 <style>
-  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border); }
+  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow); }
   .total { padding: 20px; margin-top: 18px; }
   .big { font-size: 56px; line-height: 1.05; margin: 10px 0 4px; color: var(--ink); }
   .member { align-items: flex-start; }

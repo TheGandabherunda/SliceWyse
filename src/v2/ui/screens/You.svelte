@@ -211,7 +211,7 @@
 <style>
   .card {
     margin-top: 14px; padding: 18px; background: var(--surface);
-    border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border);
+    border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow);
   }
   .card:first-of-type { margin-top: 0; }
   .who { display: flex; align-items: center; gap: 12px; }

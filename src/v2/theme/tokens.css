@@ -22,6 +22,8 @@
   --owe-soft: #f3dcd6;
   --ring: #8e3f2a;
   --shadow: 0 1px 2px rgba(60, 45, 30, 0.06), 0 8px 24px rgba(60, 45, 30, 0.07);
+  /* Cards float on a soft glow in the accent colour (light only; dark and black override it). */
+  --card-glow: 0 2px 6px rgba(178, 90, 60, 0.10), 0 16px 36px rgba(178, 90, 60, 0.16);
   --fab-shadow: 0 6px 18px rgba(178, 90, 60, 0.35);
   --tile1-bg: #e9d3b7; --tile1-fg: #6b4a2a;
   --tile2-bg: #c9dcd3; --tile2-fg: #2f5a48;
@@ -62,6 +64,8 @@
   --owe-soft: #34201d;
   --ring: #f0a585;
   --shadow: 0 0 0 1px #2b2825;
+  /* Dark: lifted. Light catches the top edge; a faint white glow sits under the card. */
+  --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 26px -14px rgba(255, 255, 255, 0.09);
   --fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   --tile1-bg: #3a2e22; --tile1-fg: #eac9a0;
   --tile2-bg: #1f322a; --tile2-fg: #a6d3be;
@@ -92,6 +96,7 @@
   --owe-soft: #f6e1de;
   --ring: #0b5c56;
   --shadow: 0 1px 2px rgba(20, 35, 50, 0.06), 0 8px 24px rgba(20, 35, 50, 0.07);
+  --card-glow: 0 2px 6px rgba(15, 118, 110, 0.10), 0 16px 36px rgba(15, 118, 110, 0.15);
   --fab-shadow: 0 6px 18px rgba(15, 118, 110, 0.32);
   --tile1-bg: #dce6f1; --tile1-fg: #2b4a6c;
   --tile2-bg: #d2e8e2; --tile2-fg: #1d5a4f;
@@ -130,6 +135,7 @@
   --owe-soft: #33201e;
   --ring: #63cabd;
   --shadow: 0 0 0 1px #232c32;
+  --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 26px -14px rgba(255, 255, 255, 0.09);
   --fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   --tile1-bg: #1f2c3b; --tile1-fg: #a9c6e6;
   --tile2-bg: #18302b; --tile2-fg: #9fd5c8;
@@ -156,6 +162,8 @@
   --nav-active: transparent;
   --nav-active-ink: var(--accent);
   --shadow: 0 0 0 1px #2a2a2a;
+  /* A touch stronger than dark, since there's no card colour to lift against. */
+  --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.17), 0 14px 26px -14px rgba(255, 255, 255, 0.11);
   --tile4-bg: #1c1c1c;
   --chrome: #000000;
   --scrim: rgba(0, 0, 0, 0.78);

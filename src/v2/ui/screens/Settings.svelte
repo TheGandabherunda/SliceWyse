@@ -254,7 +254,7 @@
 <style>
   .card {
     margin-top: 14px; padding: 18px; background: var(--surface);
-    border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border);
+    border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow);
   }
   .help { margin: 4px 0 0; }
   .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 14px 2px 6px; }

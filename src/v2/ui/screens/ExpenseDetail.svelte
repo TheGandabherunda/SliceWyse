@@ -200,7 +200,7 @@
   .impact.lent { background: var(--owed-soft); color: var(--owed); }
   .impact.borrowed { background: var(--owe-soft); color: var(--owe); }
 
-  .card { background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-border); border-radius: var(--r-lg); padding: 16px 16px 6px; margin-top: 12px; }
+  .card { background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow); border-radius: var(--r-lg); padding: 16px 16px 6px; margin-top: 12px; }
   .card h2 { margin: 0 0 4px; }
   .rows { list-style: none; margin: 0; padding: 0; }
   .row { display: flex; align-items: center; gap: 12px; min-height: 56px; }

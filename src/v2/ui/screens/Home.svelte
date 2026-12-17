@@ -114,7 +114,7 @@
   /* One full-width row per group: icon, name and who's in it, then your balance. */
   .glist {
     list-style: none; margin: 0; padding: 4px 0;
-    background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-border); border-radius: var(--r-lg);
+    background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow); border-radius: var(--r-lg);
   }
   .glist li + li .grow { box-shadow: inset 0 1px 0 var(--rule); }
   .grow {
