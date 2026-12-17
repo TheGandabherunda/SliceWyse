@@ -26,3 +26,6 @@ dist-ssr
 # Playwright output
 test-results/
 playwright-report/
+
+# Cana workspace artifacts (agent plans, local state)
+.cocreate/
