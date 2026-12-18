@@ -2,61 +2,71 @@
   import { exportCsv, exportFileName, exportJson } from '../../export';
   import { loadAllGroups } from '../data';
   import { messageFor } from '../../userError';
-  import { saveFiles, savesBySharing, type SaveFile } from '../../saveFile';
+  import { canShareFile, saveFile, shareFile, type SaveFile } from '../../saveFile';
 
   interface Props {
     me: string;
   }
   let { me }: Props = $props();
 
-  let wantCsv = $state(true);
-  let wantJson = $state(false);
-  let exporting = $state(false);
-  let exported = $state('');
+  /** One format at a time: saving opens one "Save to" screen per file on Android. */
+  let format = $state<'csv' | 'json'>('csv');
+  let busy = $state<'save' | 'share' | null>(null);
+  let done = $state('');
   let problem = $state('');
+  const sharing = canShareFile();
 
-  async function exportData() {
+  async function makeFile(): Promise<SaveFile> {
+    const data = await loadAllGroups();
+    return format === 'csv'
+      ? { name: exportFileName('csv'), text: exportCsv(data, me), type: 'text/csv' }
+      : { name: exportFileName('json'), text: exportJson(data, me), type: 'application/json' };
+  }
+
+  async function run(action: 'save' | 'share') {
     problem = '';
-    exported = '';
-    exporting = true;
+    done = '';
+    busy = action;
     try {
-      const data = await loadAllGroups();
-      const files: SaveFile[] = [];
-      if (wantCsv) files.push({ name: exportFileName('csv'), text: exportCsv(data, me), type: 'text/csv' });
-      if (wantJson) files.push({ name: exportFileName('json'), text: exportJson(data, me), type: 'application/json' });
-      const names = files.map((f) => f.name).join(' and ');
-      const result = await saveFiles(files);
-      if (result === 'cancelled') return;
-      // On Android the share sheet decides where the files go, so don't claim where they are.
-      exported = savesBySharing() ? `Shared ${names}.` : `Saved ${names}.`;
+      const file = await makeFile();
+      if (action === 'save') {
+        if ((await saveFile(file)) === 'saved') done = `Saved ${file.name}.`;
+      } else {
+        await shareFile(file);
+      }
     } catch (e) {
-      problem = messageFor(e, 'Couldn’t export your data. Try again.');
+      problem = messageFor(e, action === 'save' ? 'Couldn’t save the file. Try again.' : 'Couldn’t share the file. Try again.');
     } finally {
-      exporting = false;
+      busy = null;
     }
   }
 </script>
 
 <section class="card" aria-labelledby="export-h">
   <h2 id="export-h" class="v2-label">Export my data</h2>
-  <p class="v2-cap help">Your own readable copy of every group, made on this phone. Nothing is sent anywhere.</p>
+  <p class="v2-cap help">Your own readable copy of every group, made on this phone. Nothing is sent anywhere unless you share it.</p>
   <fieldset class="checks">
-    <legend class="v2-sr">What to export</legend>
+    <legend class="v2-sr">File type</legend>
     <label class="check">
-      <input type="checkbox" bind:checked={wantCsv} />
-      <span class="grow"><span class="name">Spreadsheet</span><span class="v2-cap">Opens in Excel, Google Sheets or Numbers</span></span>
+      <input type="radio" name="export-format" value="csv" bind:group={format} />
+      <span class="grow"><span class="name">CSV</span><span class="v2-cap">Opens in Excel, Google Sheets or Numbers</span></span>
     </label>
     <label class="check">
-      <input type="checkbox" bind:checked={wantJson} />
-      <span class="grow"><span class="name">Full copy</span><span class="v2-cap">Everything, for importing later</span></span>
+      <input type="radio" name="export-format" value="json" bind:group={format} />
+      <span class="grow"><span class="name">JSON</span><span class="v2-cap">Every detail, including deleted entries, for other apps</span></span>
     </label>
   </fieldset>
   <div class="actions">
-    <button class="v2-pill quiet" onclick={exportData} disabled={exporting || (!wantCsv && !wantJson)}>
-      {#if exporting}<span class="spinner" aria-hidden="true"></span>Exporting…{:else}Export{/if}
+    <button class="v2-pill quiet" onclick={() => run('save')} disabled={busy !== null}>
+      {#if busy === 'save'}<span class="spinner" aria-hidden="true"></span>{/if}Save
     </button>
+    {#if sharing}
+      <button class="v2-pill quiet" onclick={() => run('share')} disabled={busy !== null}>
+        {#if busy === 'share'}<span class="spinner" aria-hidden="true"></span>{/if}Share
+      </button>
+    {/if}
   </div>
-  {#if exported}<p class="v2-cap help" role="status">{exported}</p>{/if}
+  {#if done}<p class="v2-cap help" role="status">{done}</p>{/if}
   {#if problem}<p class="v2-cap err" role="alert">{problem}</p>{/if}
 </section>
 
@@ -73,8 +83,10 @@
   .check { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; cursor: pointer; }
   .check + .check { border-top: 1px solid var(--rule); }
   .check input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+  /* Without this the unselected radio is drawn light-style: a bright white disc on dark/black. */
+  :global(:root[data-theme='dark']) .check input { color-scheme: dark; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-  .actions .v2-pill { display: inline-flex; align-items: center; gap: 8px; }
+  .actions .v2-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-width: 120px; }
   .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

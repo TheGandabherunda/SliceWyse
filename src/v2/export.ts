@@ -1,10 +1,9 @@
 /**
- * Export my data. Two files, the person picks either or both:
- * - a spreadsheet (CSV): one row per expense and payment across all groups, for Excel, Google
- *   Sheets or Numbers;
- * - a full copy (JSON): every group, member, expense (with how it was split) and settle-up,
- *   including deleted ones, in a form SliceWyse or another app could import later.
- * Both are made on the phone; nothing is sent anywhere.
+ * Export my data. Two formats, the person picks one:
+ * - CSV: one row per expense and payment across all groups, for Excel, Google Sheets or Numbers;
+ * - JSON: every group, member, expense (with how it was split) and settle-up, including deleted
+ *   ones, for other apps. SliceWyse can't import it (yet); parseFullExport is there for that.
+ * Both are made on the phone; nothing is sent anywhere unless the person shares the file.
  */
 import { z } from 'zod';
 import type { GroupData } from './ui/data';

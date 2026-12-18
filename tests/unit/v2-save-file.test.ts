@@ -1,35 +1,64 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { saveFiles, savesBySharing, setNativeSaver, type SaveFile } from '../../src/v2/saveFile';
+import { canShareFile, saveFile, setNativeFileActions, shareFile, type SaveFile } from '../../src/v2/saveFile';
 
-const files: SaveFile[] = [
-  { name: 'a.csv', text: 'x', type: 'text/csv' },
-  { name: 'b.json', text: '{}', type: 'application/json' },
-];
+const file: SaveFile = { name: 'a.csv', text: 'x', type: 'text/csv' };
 
-afterEach(() => setNativeSaver(null));
+afterEach(() => setNativeFileActions(null));
 
-describe('saveFiles on Android (share sheet)', () => {
-  it('hands every file to the native saver in one go', async () => {
-    const got: SaveFile[][] = [];
-    setNativeSaver(async (f) => {
-      got.push(f);
+describe('Save and Share in the Android app', () => {
+  it('Save goes to the "Save to" screen with the file', async () => {
+    const saved: SaveFile[] = [];
+    const shared: SaveFile[] = [];
+    setNativeFileActions({
+      save: async (f) => (saved.push(f), true),
+      share: async (f) => void shared.push(f),
     });
-    expect(savesBySharing()).toBe(true);
-    expect(await saveFiles(files)).toBe('saved');
-    expect(got).toEqual([files]);
+    expect(await saveFile(file)).toBe('saved');
+    expect(saved).toEqual([file]);
+    expect(shared).toEqual([]);
+  });
+
+  it('backing out of the "Save to" screen is not an error', async () => {
+    setNativeFileActions({ save: async () => false, share: async () => undefined });
+    expect(await saveFile(file)).toBe('cancelled');
+  });
+
+  it('Share goes to the share sheet, never the "Save to" screen', async () => {
+    const saved: SaveFile[] = [];
+    const shared: SaveFile[] = [];
+    setNativeFileActions({
+      save: async (f) => (saved.push(f), true),
+      share: async (f) => void shared.push(f),
+    });
+    expect(canShareFile()).toBe(true);
+    expect(await shareFile(file)).toBe('shared');
+    expect(shared).toEqual([file]);
+    expect(saved).toEqual([]);
   });
 
   it('closing the share sheet is not an error', async () => {
-    setNativeSaver(async () => {
-      throw new Error('Share canceled');
+    setNativeFileActions({
+      save: async () => true,
+      share: async () => {
+        throw new Error('Share canceled');
+      },
     });
-    expect(await saveFiles(files)).toBe('cancelled');
+    expect(await shareFile(file)).toBe('cancelled');
   });
 
   it('a real failure (e.g. disk full) is reported', async () => {
-    setNativeSaver(async () => {
-      throw new Error('No space left on device');
+    setNativeFileActions({
+      save: async () => {
+        throw new Error('No space left on device');
+      },
+      share: async () => undefined,
     });
-    await expect(saveFiles(files)).rejects.toThrow('No space left');
+    await expect(saveFile(file)).rejects.toThrow('No space left');
+  });
+});
+
+describe('in a browser that can’t share files', () => {
+  it('hides Share', () => {
+    expect(canShareFile()).toBe(false);
   });
 });

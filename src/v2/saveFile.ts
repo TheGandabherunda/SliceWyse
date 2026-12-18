@@ -1,23 +1,33 @@
 /**
- * Saving a file the person can keep (Export, account backup).
- *
- * In a browser this is an ordinary download. Android's in-app WebView ignores downloads, so the
- * Android build registers a saver at start-up that writes the file inside the app and opens the
- * phone's share sheet with it attached (Files, Drive, WhatsApp, email…).
+ * Saving or sharing a file the person can keep (Export, account backup). Two separate actions,
+ * the person picks:
+ * - Save: in a browser, an ordinary download. In the Android app (whose WebView ignores
+ *   downloads) Android's own "Save to" screen opens, starting in Downloads, so they pick the
+ *   folder and name.
+ * - Share: the phone's share sheet with the file attached (WhatsApp, email, Drive…). In the
+ *   Android app always; in a browser only where it can share files.
+ * The Android build registers its versions at start-up (src/native-android.ts).
  */
 export interface SaveFile {
   name: string;
   text: string;
   type: string;
 }
-type Saver = (files: SaveFile[]) => Promise<void>;
+/** Resolves false when the person backed out of the "Save to" screen without saving. */
+type NativeSave = (file: SaveFile) => Promise<boolean>;
+type NativeShare = (file: SaveFile) => Promise<void>;
 
-let nativeSaver: Saver | null = null;
+let nativeSave: NativeSave | null = null;
+let nativeShare: NativeShare | null = null;
 
 /** Called once by the Android build. */
-export function setNativeSaver(saver: Saver | null): void {
-  nativeSaver = saver;
+export function setNativeFileActions(actions: { save: NativeSave; share: NativeShare } | null): void {
+  nativeSave = actions?.save ?? null;
+  nativeShare = actions?.share ?? null;
 }
+
+const isCancel = (e: unknown) =>
+  (e instanceof DOMException && e.name === 'AbortError') || /cancel/i.test(String((e as Error)?.message ?? e));
 
 function download({ name, text, type }: SaveFile): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -30,25 +40,36 @@ function download({ name, text, type }: SaveFile): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * Saves the files: downloads in a browser, the share sheet on Android. 'cancelled' when the
- * person closed the share sheet without picking anywhere to put them.
- */
-export async function saveFiles(files: SaveFile[]): Promise<'saved' | 'cancelled'> {
-  if (!nativeSaver) {
-    files.forEach(download);
+/** Saves the file. 'cancelled' when the person closed the "Save to" screen. */
+export async function saveFile(file: SaveFile): Promise<'saved' | 'cancelled'> {
+  if (!nativeSave) {
+    download(file);
     return 'saved';
   }
-  try {
-    await nativeSaver(files);
-    return 'saved';
-  } catch (e) {
-    if (/cancel/i.test(String((e as Error)?.message ?? e))) return 'cancelled';
-    throw e;
-  }
+  return (await nativeSave(file)) ? 'saved' : 'cancelled';
 }
 
-/** True when saving opens the share sheet (Android) rather than downloading. */
-export function savesBySharing(): boolean {
-  return !!nativeSaver;
+function webFile(file: SaveFile): File | null {
+  if (typeof File === 'undefined') return null;
+  return new File([file.text], file.name, { type: file.type });
+}
+
+/** True when this phone or browser can share a file. */
+export function canShareFile(): boolean {
+  if (nativeShare) return true;
+  if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false;
+  const probe = webFile({ name: 'x.txt', text: 'x', type: 'text/plain' });
+  return !!probe && navigator.canShare({ files: [probe] });
+}
+
+/** Opens the share sheet with the file. 'cancelled' when the person closed it. */
+export async function shareFile(file: SaveFile): Promise<'shared' | 'cancelled'> {
+  try {
+    if (nativeShare) await nativeShare(file);
+    else await navigator.share({ files: [webFile(file)!], title: file.name });
+    return 'shared';
+  } catch (e) {
+    if (isCancel(e)) return 'cancelled';
+    throw e;
+  }
 }

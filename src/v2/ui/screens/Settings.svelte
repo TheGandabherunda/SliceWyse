@@ -5,7 +5,7 @@
   import { signOut, signOutRisks } from '../../account';
   import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
   import { UserError, messageFor } from '../../userError';
-  import { saveFiles } from '../../saveFile';
+  import { canShareFile, saveFile, shareFile } from '../../saveFile';
   import ConnectionSettings from '../components/ConnectionSettings.svelte';
   import ExportSettings from '../components/ExportSettings.svelte';
 
@@ -86,18 +86,28 @@
     }
   }
 
-  async function downloadBackup() {
+  const canShareBackup = canShareFile();
+  const backupFile = () => ({
+    name: 'slicewyse-backup.txt',
+    text: `SliceWyse account backup\n\n${backup}\n\nYou need this text AND your backup password to restore your account.\n`,
+    type: 'text/plain',
+  });
+
+  async function saveBackup() {
     backupProblem = '';
     try {
-      await saveFiles([
-        {
-          name: 'slicewyse-backup.txt',
-          text: `SliceWyse account backup\n\n${backup}\n\nYou need this text AND your backup password to restore your account.\n`,
-          type: 'text/plain',
-        },
-      ]);
+      await saveFile(backupFile());
     } catch {
       backupProblem = 'Couldn’t save the file. Use Copy instead and keep the text somewhere safe.';
+    }
+  }
+
+  async function shareBackup() {
+    backupProblem = '';
+    try {
+      await shareFile(backupFile());
+    } catch {
+      backupProblem = 'Couldn’t share the file. Use Copy instead and keep the text somewhere safe.';
     }
   }
 
@@ -180,7 +190,8 @@
       <p class="backup" aria-label="Your encrypted backup">{backup}</p>
       <div class="actions">
         <button class="v2-pill quiet" onclick={copyBackup} aria-live="polite">{copied ? 'Copied' : 'Copy'}</button>
-        <button class="v2-pill quiet" onclick={downloadBackup}>Save as file</button>
+        <button class="v2-pill quiet" onclick={saveBackup}>Save</button>
+        {#if canShareBackup}<button class="v2-pill quiet" onclick={shareBackup}>Share</button>{/if}
       </div>
       <p class="v2-cap help">Keep it somewhere safe, like your notes or a password manager. It only works together with your backup password.</p>
       {#if backupProblem}<p class="v2-cap err" role="alert">{backupProblem}</p>{/if}
