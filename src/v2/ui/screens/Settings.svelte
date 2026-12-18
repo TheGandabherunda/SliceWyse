@@ -6,6 +6,7 @@
   import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
   import { UserError, messageFor } from '../../userError';
   import ConnectionSettings from '../components/ConnectionSettings.svelte';
+  import ExportSettings from '../components/ExportSettings.svelte';
 
   interface Props {
     me: string;
@@ -196,6 +197,7 @@
   <!-- Account -->
   <section class="card" aria-labelledby="acct-h">
     <h2 id="acct-h" class="v2-label">Account</h2>
+    <p class="v2-cap help">Your groups are saved with your account, encrypted so only you can open them. Signing in on a new phone brings them back.</p>
     <div class="rows">
       <button class="row" onclick={() => askSignOut('restore')}>
         <span class="grow"><span class="name">Restore from backup</span><span class="v2-cap">Switch to the account in a backup</span></span>
@@ -206,6 +208,8 @@
       </button>
     </div>
   </section>
+
+  <ExportSettings {me} />
 
   <!-- About -->
   <section class="card" aria-labelledby="about-h">
@@ -235,7 +239,7 @@
     <h2 id="leave-title" class="sheet-title">{confirmFor === 'restore' ? 'Switch to the account in a backup?' : 'Sign out of SliceWyse?'}</h2>
     <div id="leave-body">
       <p class="v2-cap help">
-        This removes your account and your groups from this phone. Your groups carry on for everyone else. To get back in, you’ll need {risks?.keyOnlyHere ? 'your backup and its password' : 'your signer app'}, and a new invite to each group.
+        This removes your account and your groups from this phone. Your groups carry on for everyone else. To get back in, you’ll need {risks?.keyOnlyHere ? 'your backup and its password' : 'your signer app'}, and your groups come back by themselves when you sign in.
       </p>
       {#if risks?.keyOnlyHere && !backupMade}
         <p class="warn" role="alert">You haven’t made a backup on this screen. Without one, this account is gone for good.</p>

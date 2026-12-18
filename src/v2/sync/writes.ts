@@ -11,7 +11,7 @@ import type { SplitType } from '../../domain/entities/Expense';
 import { db } from '../../infrastructure/db/SliceWyseDatabase';
 import { applyGroupEvent } from './applyGroupEvent';
 import { groupEventIntent, type GroupEventInput, type GroupEventType } from './GroupEvents';
-import { currentSync, startSync, syncNow } from './syncRuntime';
+import { currentSync, noteGroupChange, startSync, syncNow } from './syncRuntime';
 import { IS_NATIVE_APP, PUBLIC_APP_URL } from '../app-info';
 import { UserError } from '../userError';
 
@@ -60,6 +60,7 @@ async function record<T extends GroupEventType>(groupId: string, type: T, payloa
   const sync = currentSync();
   if (sync && (await isEncryptedGroup(groupId))) {
     await sync.send(groupId, type, payload);
+    noteGroupChange();
     return;
   }
   const { event } = groupEventIntent(await myPubkey(), type, payload);
@@ -164,6 +165,7 @@ export async function createGroup(name: string, currency: string): Promise<strin
   const sync = currentSync() ?? (await startSync());
   if (!sync) throw new NeedsEncryptedSyncError();
   const id = await sync.createGroup(trimmed, currency);
+  noteGroupChange();
   void syncNow();
   return id;
 }

@@ -24,6 +24,17 @@ export class DexieGroupStore implements GroupStore {
     return group?.members.map((m) => m.pubkey.value) ?? [];
   }
 
+  async forget(groupId: string): Promise<void> {
+    await db.transaction('rw', [db.groups, db.members, db.expenses, db.settlements, db.events, db.payment_details], async () => {
+      await db.groups.delete(groupId);
+      await db.members.where('groupId').equals(groupId).delete();
+      await db.expenses.where('groupId').equals(groupId).delete();
+      await db.settlements.where('groupId').equals(groupId).delete();
+      await db.events.where('groupId').equals(groupId).delete();
+      await db.payment_details.where('groupId').equals(groupId).delete();
+    });
+  }
+
   async snapshot(groupId: string) {
     const group = await groups.getGroupById(groupId);
     if (!group) return null;

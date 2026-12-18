@@ -11,6 +11,9 @@ import { IdbKeyValueStore, MarmotDatabase, marmotStores } from './IdbKeyValueSto
 import { DexieGroupStore } from './DexieGroupStore';
 import { MarmotSync, type MarmotStores, type TickResult } from './MarmotSync';
 import { signerFor } from './accountSigner';
+import type { AccountSigner } from './signers';
+import { accountGroupIds, restoreAccountGroups, saveBackup, type AccountGroupsRestored } from './backup';
+import { BackupRunner, type BackupStatus } from './backupRunner';
 
 /** 'unreachable': online, but no relay has answered for a few rounds. */
 export type SyncStatus = 'off' | 'starting' | 'up-to-date' | 'syncing' | 'offline' | 'unreachable';
@@ -81,6 +84,7 @@ export async function syncNow(): Promise<TickResult | null> {
   if (result && reached) {
     failedRounds = 0;
     setStatus('up-to-date', result);
+    if (result.changedGroups.length || result.joined.length || result.admitted.length) backupRunner?.changed();
   } else {
     failedRounds++;
     if (!navigator.onLine) setStatus('offline');
@@ -99,6 +103,83 @@ export function retryNow(): void {
 /** The relays this phone uses. */
 export function currentRelays(): string[] {
   return relays.length ? [...relays] : loadRelays();
+}
+
+// ---------------------------------------------------------------- groups saved with the account
+
+let backupRunner: BackupRunner | null = null;
+let backupAccount: { pubkey: string; signer: AccountSigner } | null = null;
+const backupListeners = new Set<(s: BackupStatus) => void>();
+const restoreListeners = new Set<(r: AccountGroupsRestored) => void>();
+
+/**
+ * Set once this phone has brought the account's groups back (or found there were none). Until
+ * then nothing is saved: a new phone saving its empty list first would overwrite the copy.
+ */
+const restoredKey = (pubkey: string) => `slicewyse.groups.restored.${pubkey}`;
+function groupsRestoredHere(pubkey: string): boolean {
+  return localStorage.getItem(restoredKey(pubkey)) === '1';
+}
+
+async function saveAccountGroups(): Promise<{ groups: number; stored: boolean }> {
+  if (!sync || !network || !backupAccount) return { groups: 0, stored: false };
+  const s = sync;
+  return saveBackup({
+    ...backupAccount,
+    network,
+    relays,
+    store: new DexieGroupStore(),
+    groupIds: await accountGroupIds(s),
+    extras: (groupId) => s.backupExtras(groupId),
+  });
+}
+
+/** Something changed on this phone: save the account's groups a little later. */
+export function noteGroupChange(): void {
+  backupRunner?.changed();
+}
+
+/** When the account's groups were last saved (for one quiet line in Settings). */
+export function backupStatus(): BackupStatus {
+  return backupRunner?.status() ?? { state: 'idle' };
+}
+
+export function onBackupChange(listener: (s: BackupStatus) => void): () => void {
+  backupListeners.add(listener);
+  return () => backupListeners.delete(listener);
+}
+
+/** Told once groups come back after signing in, so screens can say so and reload. */
+export function onGroupsRestored(listener: (r: AccountGroupsRestored) => void): () => void {
+  restoreListeners.add(listener);
+  return () => restoreListeners.delete(listener);
+}
+
+/**
+ * The first time an account starts on this phone: brings its groups back, with nothing for the
+ * person to do. Runs again on later starts until it has worked once (it needs the relays).
+ */
+async function restoreOnFirstStart(s: MarmotSync): Promise<void> {
+  if (!network || !backupAccount || groupsRestoredHere(backupAccount.pubkey)) return;
+  const account = backupAccount;
+  try {
+    const r = await restoreAccountGroups({ ...account, network, relays, sync: s });
+    // Only mark done if we heard back: "nothing found" while every relay is down isn't an answer.
+    const heard = relays.some((u) => relayHealth.lastOk(u) === true);
+    if (r.found || heard) localStorage.setItem(restoredKey(account.pubkey), '1');
+    if (r.restored) {
+      for (const l of restoreListeners) l(r);
+      // Save again: rebuilt groups have new ids.
+      backupRunner?.changed();
+    }
+  } catch (e) {
+    console.warn('SliceWyse: could not bring groups back yet', e);
+  }
+}
+
+/** Groups this phone is waiting to be let back into, for the "Reconnecting…" label. */
+export async function reconnectingGroups(): Promise<Set<string>> {
+  return new Set(sync ? await sync.reconnectingGroupIds() : []);
 }
 
 /** Saves a new relay list and starts using it straight away. */
@@ -160,7 +241,20 @@ async function start(): Promise<MarmotSync | null> {
   });
 
   sync.ensureReachable().catch((e) => console.warn('SliceWyse: could not publish joining details yet', e));
-  void syncNow();
+  backupAccount = { pubkey: identity.pubkey, signer };
+  backupRunner = new BackupRunner({
+    // Always on; only held back until this phone has brought the account's groups back.
+    isOn: () => groupsRestoredHere(identity.pubkey),
+    save: () => saveAccountGroups(),
+    onStatus: (s) => {
+      for (const l of backupListeners) l(s);
+    },
+  });
+  // Groups come back before the first round, so the two never work on a group at once.
+  const started = sync;
+  void restoreOnFirstStart(started).finally(() => {
+    if (sync === started) void syncNow();
+  });
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);
@@ -173,6 +267,9 @@ export function stopSync(): void {
   timer = null;
   network = null;
   failedRounds = 0;
+  backupRunner?.stop();
+  backupRunner = null;
+  backupAccount = null;
   document.removeEventListener('visibilitychange', onVisible);
   window.removeEventListener('online', onOnline);
   window.removeEventListener('offline', onOffline);

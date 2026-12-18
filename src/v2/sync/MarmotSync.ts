@@ -64,6 +64,11 @@ interface OutboxItem {
 /** Join requests: addressable, so a person's latest request for an invite replaces older ones. */
 export const JOIN_REQUEST_KIND = 30519;
 
+/** Rejoin keys per group (see ensureRejoinKey). */
+const REJOIN_KEYS_KEY = 'rejoinKeys';
+/** How long a rejoin request stays up on the relays. */
+const REJOIN_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Short links this phone made, so it can keep their details on the relays until they expire. */
 const SHORT_INVITES_KEY = 'shortInvites';
 interface OwnShortInvite {
@@ -115,6 +120,18 @@ export interface GroupStore {
   snapshot(groupId: string): Promise<Omit<GroupEventPayload<'GROUP_SNAPSHOT'>, 'admitted'> | null>;
   /** Current member pubkeys in the SliceWyse record of the group. */
   memberPubkeys(groupId: string): Promise<string[]>;
+  /** Removes a group's records from this phone (after it was rebuilt under a new id). */
+  forget(groupId: string): Promise<void>;
+}
+
+/** Copies a value, replacing every string that is exactly `from` with `to` (ids, not text). */
+function withId<T>(value: T, from: string, to: string): T {
+  if (value === from) return to as T;
+  if (Array.isArray(value)) return value.map((v) => withId(v, from, to)) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withId(v, from, to)])) as T;
+  }
+  return value;
 }
 
 /** Small persistent state of this service (invites, pending joins, read positions). */
@@ -184,6 +201,8 @@ export interface PendingJoin {
   keyPackageEventId: string;
   /** Set once we are in: the group id we joined. */
   joinedGroupId?: string;
+  /** For a rejoin after a restore: the group this phone is waiting to get back into. */
+  rejoinGroupId?: string;
 }
 
 export interface TickResult {
@@ -233,6 +252,55 @@ export class MarmotSync {
     if (relays.length) this.opts.relays = [...relays];
   }
 
+  /**
+   * After restoring on a new phone: a group that was just you can't be rejoined (nobody is there
+   * to let you back in), so it's rebuilt as a fresh encrypted group with the same name, members
+   * and records, under a new id. Its open invites move over, so links already shared still work.
+   * Returns the new group id, or null if this phone is already in the group or has no copy of it.
+   */
+  async rebuildSoloGroup(r: { groupId: string; name: string; extras: { invites: Array<{ secret?: string; hash: string; keyHex: string; expiresAt: number }> } }): Promise<string | null> {
+    if (await this.client.groups.has(r.groupId)) return null;
+    const saved = await this.opts.groupStore.snapshot(r.groupId);
+    if (!saved) return null;
+
+    const group = await this.client.groups.create(r.name || saved.group.name, {
+      description: 'SliceWyse',
+      relays: this.opts.relays,
+      adminPubkeys: [this.pubkey],
+    });
+    const newId = asHexId(group.id);
+    const at = this.now();
+    await this.send(newId, 'GROUP_CREATED', {
+      groupId: newId,
+      name: saved.group.name,
+      currency: saved.group.currency,
+      members: saved.group.members,
+      createdAt: saved.group.createdAt ?? at,
+      keyVersion: 1,
+      parentEventIds: [],
+    });
+    // The old copy goes first: expenses and settle-ups keep their own ids, so while the old copy
+    // is here the new group would skip them as already saved. Everything is in `saved` (and in
+    // the backup), so nothing is lost.
+    await this.opts.groupStore.forget(r.groupId);
+    // Every expense, settle-up and payment detail, now under the new id.
+    await this.send(newId, 'GROUP_SNAPSHOT', withId(saved, r.groupId, newId) as never);
+
+    // Open invites keep working: members of the new group recognise them, and the details of
+    // our own short links are published again for the new group on the next sync.
+    const now = this.now();
+    const shortLinks = await this.getList<OwnShortInvite>(SHORT_INVITES_KEY);
+    for (const inv of r.extras.invites.filter((i) => i.expiresAt > now)) {
+      await this.rememberInvite({ groupId: newId, hash: inv.hash, keyHex: inv.keyHex, expiresAt: inv.expiresAt, createdBy: this.pubkey });
+      await this.send(newId, 'INVITE_CREATED', { groupId: newId, hash: inv.hash, keyHex: inv.keyHex, expiresAt: inv.expiresAt, createdBy: this.pubkey });
+      if (inv.secret && !shortLinks.some((s) => s.secret === inv.secret)) {
+        shortLinks.push({ secret: inv.secret, groupId: newId, expiresAt: inv.expiresAt, sentAt: 0 });
+      }
+    }
+    await this.setList(SHORT_INVITES_KEY, shortLinks.map((s) => (s.groupId === r.groupId ? { ...s, groupId: newId, sentAt: 0 } : s)));
+    return newId;
+  }
+
   /** Name, relays and admins of a Marmot group. Throws if the group has no metadata yet. */
   private view(group: MarmotGroup) {
     const data = group.groupData;
@@ -258,10 +326,118 @@ export class MarmotSync {
     return this.getList<PendingJoin>('pendingJoins');
   }
 
+  /** The encrypted groups this phone is in (the same ids as the app's groups). */
+  async groupIds(): Promise<string[]> {
+    return (await this.client.groups.listIds()).map(asHexId);
+  }
+
+  /**
+   * Groups this phone is waiting to be let back into after signing in (shown as "Reconnecting…").
+   * Their records are already here; another member's phone lets this one back in.
+   */
+  async reconnectingGroupIds(): Promise<string[]> {
+    const mine = new Set(await this.groupIds());
+    const waiting = (await this.pendingJoins())
+      .filter((p) => p.rejoinGroupId && !p.joinedGroupId && !mine.has(p.rejoinGroupId))
+      .map((p) => p.rejoinGroupId!);
+    return [...new Set(waiting)];
+  }
+
+  /**
+   * What a backup keeps for a group besides its records: its open invites, with the link secret
+   * for ones this phone made, so links already shared keep working after a restore.
+   */
+  async backupExtras(groupId: string): Promise<{
+    marmotGroupId: string;
+    invites: Array<{ secret?: string; hash: string; keyHex: string; expiresAt: number }>;
+    rejoinKey?: string;
+  }> {
+    const now = this.now();
+    const secrets = new Map(
+      (await this.getList<OwnShortInvite>(SHORT_INVITES_KEY)).map((i) => [inviteKeys(i.secret).hash, i.secret]),
+    );
+    const invites = (await this.invites())
+      .filter((i) => i.groupId === groupId && i.expiresAt > now)
+      .map((i) => ({ hash: i.hash, keyHex: i.keyHex, expiresAt: i.expiresAt, ...(secrets.has(i.hash) ? { secret: secrets.get(i.hash) } : {}) }));
+    const rejoinKey = await this.rejoinKey(groupId);
+    return { marmotGroupId: groupId, invites, ...(rejoinKey ? { rejoinKey } : {}) };
+  }
+
   private async rememberInvite(invite: KnownInvite): Promise<void> {
     const list = (await this.invites()).filter((i) => i.hash !== invite.hash && i.expiresAt > this.now());
     list.push(invite);
     await this.setList('invites', list);
+  }
+
+  // ---------------------------------------------------------------- rejoin keys
+
+  /** Every rejoin key seen per group. Phones may briefly make different ones; all are honoured. */
+  private async rejoinKeys(): Promise<Record<string, string[]>> {
+    return ((await this.opts.state.getItem(REJOIN_KEYS_KEY)) as Record<string, string[]> | null) ?? {};
+  }
+
+  private async rememberRejoinKey(groupId: string, keyHex: string): Promise<void> {
+    const all = await this.rejoinKeys();
+    const list = all[groupId] ?? [];
+    if (list.includes(keyHex)) return;
+    all[groupId] = [...list, keyHex].sort();
+    await this.opts.state.setItem(REJOIN_KEYS_KEY, all);
+  }
+
+  /**
+   * The group's rejoin key (every member converges on the same one: the lowest seen), or null
+   * before this phone has one. Kept in backups so a restored phone can get back in.
+   */
+  async rejoinKey(groupId: string): Promise<string | null> {
+    return (await this.rejoinKeys())[groupId]?.[0] ?? null;
+  }
+
+  /** Gives a group a rejoin key if it has none yet (groups made before rejoin keys existed). */
+  private async ensureRejoinKey(groupId: string): Promise<void> {
+    if (await this.rejoinKey(groupId)) return;
+    const keyHex = bytesToHex(randomBytes(32));
+    await this.rememberRejoinKey(groupId, keyHex);
+    await this.send(groupId, 'REJOIN_KEY_SET', { groupId, keyHex });
+  }
+
+  /**
+   * Rejoin keys as admissions: like invites that never expire, but only for people who are
+   * already members of the group (someone restoring their account on a new phone).
+   */
+  private async rejoinAdmissions(): Promise<Array<KnownInvite & { membersOnly: true }>> {
+    const out: Array<KnownInvite & { membersOnly: true }> = [];
+    for (const [groupId, keys] of Object.entries(await this.rejoinKeys())) {
+      for (const k of keys) {
+        const derived = inviteKeys(k);
+        out.push({ groupId, hash: derived.hash, keyHex: derived.keyHex, expiresAt: Number.MAX_SAFE_INTEGER, membersOnly: true });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * After restoring on a new phone: asks to get back into a group, using the rejoin key from the
+   * backup. Any member who is online lets us back in (only because we're already a member).
+   * Returns the group id if this phone is already in it, otherwise null (finishes on a later tick).
+   */
+  async requestRejoin(r: { groupId: string; groupName: string; rejoinKey: string }): Promise<string | null> {
+    if (await this.client.groups.has(r.groupId)) return r.groupId;
+    const inAlready = await this.requestJoin({
+      secret: r.rejoinKey,
+      groupName: r.groupName,
+      invitedBy: '',
+      relays: this.opts.relays,
+      expiresAt: this.now() + REJOIN_REQUEST_TTL_MS,
+    });
+    if (inAlready) return inAlready;
+    // Remember which group this is for, so the app can show it as reconnecting.
+    const hash = inviteKeys(r.rejoinKey).hash;
+    const pending = await this.pendingJoins();
+    await this.setList(
+      'pendingJoins',
+      pending.map((p) => (p.hash === hash ? { ...p, rejoinGroupId: r.groupId } : p)),
+    );
+    return null;
   }
 
   // ---------------------------------------------------------------- groups
@@ -579,7 +755,10 @@ export class MarmotSync {
     for (const groupId of (await this.client.groups.listIds()).map(asHexId)) {
       if (await this.syncGroup(groupId)) result.changedGroups.push(groupId);
       if ((await this.groupHealth(groupId)).state === 'behind') result.behind!.push(groupId);
-      else await this.moveRelaysIfNeeded(groupId).catch((e) => console.warn('SliceWyse: could not move group relays yet', e));
+      else {
+        await this.moveRelaysIfNeeded(groupId).catch((e) => console.warn('SliceWyse: could not move group relays yet', e));
+        await this.ensureRejoinKey(groupId).catch((e) => console.warn('SliceWyse: could not share a rejoin key yet', e));
+      }
     }
     await this.admitJoiners(result);
     return result;
@@ -762,6 +941,10 @@ export class MarmotSync {
           await this.rememberInvite({ groupId, hash: p.hash, keyHex: p.keyHex, expiresAt: p.expiresAt, createdBy: p.createdBy });
         }
       }
+      if (e.type === 'REJOIN_KEY_SET') {
+        const p = e.payload as GroupEventPayload<'REJOIN_KEY_SET'>;
+        if (p.groupId === groupId) await this.rememberRejoinKey(groupId, p.keyHex);
+      }
       if (e.type === 'GROUP_SNAPSHOT') {
         const p = e.payload as GroupEventPayload<'GROUP_SNAPSHOT'>;
         if (p.admitted?.pubkey === this.pubkey) {
@@ -784,35 +967,59 @@ export class MarmotSync {
 
   /** Lets in anyone who asked to join with an invite of a group we're in. */
   private async admitJoiners(result: TickResult): Promise<void> {
-    const invites = (await this.invites()).filter((i) => i.expiresAt > this.now());
+    const invites: Array<KnownInvite & { membersOnly?: boolean }> = [
+      ...(await this.invites()).filter((i) => i.expiresAt > this.now()),
+      ...(await this.rejoinAdmissions()),
+    ];
     if (invites.length === 0) return;
     const myGroups = new Set((await this.client.groups.listIds()).map(asHexId));
 
+    // Every request this round, across all invites and rejoin keys of each group.
+    const found = [];
     for (const invite of invites) {
       if (!myGroups.has(invite.groupId)) continue;
       const group = await this.group(invite.groupId);
       if (!group.groupData) continue;
       const { relays } = this.view(group);
-      const requests = (await this.opts.network.request(relays, { kinds: [JOIN_REQUEST_KIND], '#h': [invite.hash] } as never)) as NostrEvent[];
-
+      // A restored phone doesn't know the group's relays yet; it asks on its own list too.
+      const from = invite.membersOnly ? [...new Set([...relays, ...this.opts.relays])] : relays;
+      const requests = (await this.opts.network.request(from, { kinds: [JOIN_REQUEST_KIND], '#h': [invite.hash] } as never)) as NostrEvent[];
       for (const req of requests) {
         const joiner = await this.readJoinRequest(req, invite);
-        if (!joiner) continue;
-        // Skip if this exact phone is already in (someone else let it in, or it never left).
-        // Compare the phone's own key, not the person: a person restoring their account on a
-        // new phone is already a member but that phone isn't, and must be let in.
-        const fresh = await this.group(invite.groupId);
-        if (this.deviceAlreadyIn(fresh, req.pubkey, joiner.keyPackage as unknown as NostrEvent)) continue;
-        const others = getGroupMemberPubkeys(fresh.state).filter((p) => p !== req.pubkey);
-        const wait = admitDelay(others, this.pubkey, invite.createdBy, req.id);
-        if (wait === null || this.now() < req.created_at * 1000 + wait) continue;
-        try {
-          await this.admit(invite, req.pubkey, joiner.displayName, joiner.keyPackage as unknown as NostrEvent, joiner.avatar ?? null);
-          result.admitted.push({ groupId: invite.groupId, pubkey: req.pubkey });
-        } catch (e) {
-          // Another member may have admitted them at the same moment; the next tick will see it.
-          console.warn('SliceWyse: could not admit a joiner yet', e);
-        }
+        if (joiner) found.push({ invite, req, joiner });
+      }
+    }
+
+    // Someone may have asked more than once: from their old phone, then from a new one after
+    // restoring their account (with the same invite or a rejoin key). Only their newest request
+    // counts; an older one would put back the phone they replaced and push the new one out.
+    // Every member sees the same requests, so they all pick the same one.
+    const order = (r: NostrEvent) => `${String(r.created_at).padStart(12, '0')}:${r.id}`;
+    const newest = new Map<string, string>();
+    for (const { invite, req } of found) {
+      const k = `${invite.groupId}:${req.pubkey}`;
+      const best = newest.get(k);
+      if (!best || order(req) > best) newest.set(k, order(req));
+    }
+
+    for (const { invite, req, joiner } of found) {
+      if (newest.get(`${invite.groupId}:${req.pubkey}`) !== order(req)) continue;
+      // Skip if this exact phone is already in (someone else let it in, or it never left).
+      // Compare the phone's own key, not the person: a person restoring their account on a
+      // new phone is already a member but that phone isn't, and must be let in.
+      const fresh = await this.group(invite.groupId);
+      if (this.deviceAlreadyIn(fresh, req.pubkey, joiner.keyPackage as unknown as NostrEvent)) continue;
+      // A rejoin key only ever lets an existing member back in, never someone new.
+      if (invite.membersOnly && !getGroupMemberPubkeys(fresh.state).includes(req.pubkey)) continue;
+      const others = getGroupMemberPubkeys(fresh.state).filter((p) => p !== req.pubkey);
+      const wait = admitDelay(others, this.pubkey, invite.createdBy, req.id);
+      if (wait === null || this.now() < req.created_at * 1000 + wait) continue;
+      try {
+        await this.admit(invite, req.pubkey, joiner.displayName, joiner.keyPackage as unknown as NostrEvent, joiner.avatar ?? null);
+        result.admitted.push({ groupId: invite.groupId, pubkey: req.pubkey });
+      } catch (e) {
+        // Another member may have admitted them at the same moment; the next tick will see it.
+        console.warn('SliceWyse: could not admit a joiner yet', e);
       }
     }
   }
@@ -878,5 +1085,8 @@ export class MarmotSync {
     }
     const snapshot = await this.opts.groupStore.snapshot(groupId);
     if (snapshot) await this.send(groupId, 'GROUP_SNAPSHOT', { ...snapshot, admitted: { pubkey, inviteHash: invite.hash } });
+    // The newcomer can't read anything from before they joined, so tell them the rejoin key.
+    const rejoinKey = await this.rejoinKey(groupId);
+    if (rejoinKey) await this.send(groupId, 'REJOIN_KEY_SET', { groupId, keyHex: rejoinKey });
   }
 }

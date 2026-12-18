@@ -67,6 +67,8 @@
    * relays before it caught up. Checked again each time the group's data is reloaded.
    */
   let behind = $state(false);
+  /** True after signing in on a new phone, until another member's phone lets this one back in. */
+  let reconnecting = $state(false);
   $effect(() => {
     const id = data.group.id;
     void data.expenses.length;
@@ -75,6 +77,7 @@
     const sync = currentSync();
     if (!sync) {
       behind = false;
+      reconnecting = false;
       return;
     }
     sync
@@ -84,6 +87,14 @@
       })
       .catch(() => {
         if (alive) behind = false;
+      });
+    sync
+      .reconnectingGroupIds()
+      .then((ids) => {
+        if (alive) reconnecting = ids.includes(id);
+      })
+      .catch(() => {
+        if (alive) reconnecting = false;
       });
     return () => {
       alive = false;
@@ -118,6 +129,18 @@
     </span>
     <span class="v2-cap">{others.length === 0 ? 'Just you so far' : `You + ${others.length}`}</span>
   </div>
+
+  {#if reconnecting && !behind}
+    <div class="behind reconnect" role="status">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+      <div>
+        <p class="behind-title">Reconnecting…</p>
+        <p class="v2-cap">
+          Everything here is up to date as of your last session. New changes will come through once someone else in the group opens SliceWyse.
+        </p>
+      </div>
+    </div>
+  {/if}
 
   {#if behind}
     <div class="behind" role="status">
@@ -208,6 +231,9 @@
   .behind .v2-cap { margin-top: 4px; color: var(--ink-2); }
   .behind-title { font-size: 15px; font-weight: 600; color: var(--ink); }
   :global(:root[data-theme='dark'][data-black]) .behind { background: var(--bg); box-shadow: inset 0 0 0 1px var(--owe); }
+  /* Reconnecting is a normal, passing state: calm, not an error. */
+  .behind.reconnect { background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--card-border), var(--card-glow); }
+  :global(:root[data-theme='dark'][data-black]) .behind.reconnect { background: var(--bg); box-shadow: inset 0 0 0 1px var(--card-border); }
   .gname { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 2px; }
   .gname h1 { overflow-wrap: anywhere; }
   .name-btn {

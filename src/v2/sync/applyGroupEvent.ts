@@ -172,8 +172,9 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
       }
       break;
     }
-    case 'INVITE_CREATED': {
-      // Handled by the sync service (it keeps the invite to recognise join requests).
+    case 'INVITE_CREATED':
+    case 'REJOIN_KEY_SET': {
+      // Handled by the sync service (it keeps these to recognise join and rejoin requests).
       changed = false;
       break;
     }

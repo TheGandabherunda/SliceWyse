@@ -19,7 +19,7 @@
   import SettleFriend from './screens/SettleFriend.svelte';
   import { activitySeenAt, loadAllGroups, loadGroup, loadGroupSummaries, markActivitySeen, type GroupData } from './data';
   import { buildActivity, unreadCount } from './activity';
-  import { onSyncChange, startSync } from '../sync/syncRuntime';
+  import { onGroupsRestored, onSyncChange, startSync } from '../sync/syncRuntime';
   import { isEncryptedGroup } from '../sync/writes';
   import type { Tab } from './viewModel';
   import { backAction, onBack } from '../back';
@@ -117,13 +117,19 @@
     void startSync();
     // Groups this phone has fallen behind on; screens reload only when that list changes.
     let behindKey = '';
-    return onSyncChange((_status, last) => {
+    const stopSync = onSyncChange((_status, last) => {
       if (!last) return;
       const nowBehind = [...(last.behind ?? [])].sort().join(',');
       const behindChanged = nowBehind !== behindKey;
       behindKey = nowBehind;
       if (last.changedGroups.length || last.joined.length || last.admitted.length || behindChanged) afterChange();
     });
+    // After signing in on a new phone, the account's groups come back by themselves: show them.
+    const stopRestore = onGroupsRestored(() => afterChange());
+    return () => {
+      stopSync();
+      stopRestore();
+    };
   });
 
   /** Screens live in the address (#/g/<id>, #/g/<id>/stats) so the phone's back button works. */

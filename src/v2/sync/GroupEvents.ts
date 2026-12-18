@@ -63,6 +63,17 @@ export const InviteCreatedPayloadSchema = z.object({
 });
 
 /**
+ * The group's rejoin key: lets a member who restored their account on a new phone get back in
+ * without a new invite. Shared only inside the encrypted group. Members only ever let back in
+ * someone who is already a member, so the key alone can't add a stranger. The first one any
+ * member sees wins; every phone agrees on it (lowest key on a tie).
+ */
+export const RejoinKeySetPayloadSchema = z.object({
+  groupId: z.string().min(1),
+  keyHex: hex64,
+});
+
+/**
  * How someone wants to be paid back, shared only with the groups they're in.
  * Empty strings mean "not shared". Only the person themself can set theirs.
  */
@@ -101,6 +112,7 @@ const schemas = {
   INVITE_CREATED: InviteCreatedPayloadSchema,
   MEMBER_PAYMENT_DETAILS: MemberPaymentDetailsPayloadSchema,
   MEMBER_PROFILE_UPDATED: MemberProfileUpdatedPayloadSchema,
+  REJOIN_KEY_SET: RejoinKeySetPayloadSchema,
 } as const;
 
 /** Event types whose payload has no `type` field of its own. */
@@ -109,6 +121,7 @@ const UNTYPED_PAYLOADS: ReadonlySet<GroupEventType> = new Set([
   'INVITE_CREATED',
   'MEMBER_PAYMENT_DETAILS',
   'MEMBER_PROFILE_UPDATED',
+  'REJOIN_KEY_SET',
 ]);
 
 export type GroupEventType = keyof typeof schemas;

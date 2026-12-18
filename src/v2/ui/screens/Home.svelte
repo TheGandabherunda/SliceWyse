@@ -5,6 +5,7 @@
   import InstallCard from '../components/InstallCard.svelte';
   import { loadGroupSummaries, type GroupSummary } from '../data';
   import { formatMoney, memberLine, overallBalance, tileStyleFor } from '../viewModel';
+  import { reconnectingGroups } from '../../sync/syncRuntime';
 
   interface Props {
     me: string;
@@ -20,11 +21,14 @@
 
   let summaries = $state<GroupSummary[] | null>(null);
   let failed = $state(false);
+  /** Groups brought back after signing in that are waiting for another member to let this phone in. */
+  let reconnecting = $state<Set<string>>(new Set());
 
   async function load() {
     failed = false;
     try {
       summaries = await loadGroupSummaries(me);
+      reconnecting = await reconnectingGroups().catch(() => new Set<string>());
     } catch (e) {
       console.error('Home: failed to load groups', e);
       failed = true;
@@ -90,7 +94,11 @@
               <span class="v2-tile {tileStyleFor(s.group.id)}"><GroupIcon name={s.group.name} /></span>
               <span class="mid">
                 <span class="name">{s.group.name}</span>
-                <span class="who">{memberLine(s.group.members, me)}</span>
+                {#if reconnecting.has(s.group.id)}
+                  <span class="who">Reconnecting…</span>
+                {:else}
+                  <span class="who">{memberLine(s.group.members, me)}</span>
+                {/if}
               </span>
               <span class="end">
                 {#if top}

@@ -149,6 +149,13 @@ export class MemoryGroupStore implements GroupStore {
     return this.groups.get(groupId)?.members.map((m) => m.pubkey) ?? [];
   }
 
+  async forget(groupId: string) {
+    this.groups.delete(groupId);
+    for (const [id, x] of this.expenses) if (x.groupId === groupId) this.expenses.delete(id);
+    for (const [id, s] of this.settlements) if (s.groupId === groupId) this.settlements.delete(id);
+    for (const [key, d] of this.paymentDetails) if (d.groupId === groupId) this.paymentDetails.delete(key);
+  }
+
   memberName(groupId: string, pubkey: string): string | undefined {
     return this.groups.get(groupId)?.members.find((m) => m.pubkey === pubkey)?.displayName;
   }
