@@ -2,6 +2,7 @@
   import { exportCsv, exportFileName, exportJson } from '../../export';
   import { loadAllGroups } from '../data';
   import { messageFor } from '../../userError';
+  import { saveFiles, savesBySharing, type SaveFile } from '../../saveFile';
 
   interface Props {
     me: string;
@@ -14,35 +15,20 @@
   let exported = $state('');
   let problem = $state('');
 
-  function download(text: string, name: string, type: string) {
-    const url = URL.createObjectURL(new Blob([text], { type }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   async function exportData() {
     problem = '';
     exported = '';
     exporting = true;
     try {
       const data = await loadAllGroups();
-      const files: string[] = [];
-      if (wantCsv) {
-        const name = exportFileName('csv');
-        download(exportCsv(data, me), name, 'text/csv;charset=utf-8');
-        files.push(name);
-      }
-      if (wantJson) {
-        const name = exportFileName('json');
-        download(exportJson(data, me), name, 'application/json');
-        files.push(name);
-      }
-      exported = `Saved ${files.join(' and ')}.`;
+      const files: SaveFile[] = [];
+      if (wantCsv) files.push({ name: exportFileName('csv'), text: exportCsv(data, me), type: 'text/csv' });
+      if (wantJson) files.push({ name: exportFileName('json'), text: exportJson(data, me), type: 'application/json' });
+      const names = files.map((f) => f.name).join(' and ');
+      const result = await saveFiles(files);
+      if (result === 'cancelled') return;
+      // On Android the share sheet decides where the files go, so don't claim where they are.
+      exported = savesBySharing() ? `Shared ${names}.` : `Saved ${names}.`;
     } catch (e) {
       problem = messageFor(e, 'Couldn’t export your data. Try again.');
     } finally {

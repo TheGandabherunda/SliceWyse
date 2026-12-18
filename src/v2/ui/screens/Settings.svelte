@@ -5,6 +5,7 @@
   import { signOut, signOutRisks } from '../../account';
   import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
   import { UserError, messageFor } from '../../userError';
+  import { saveFiles } from '../../saveFile';
   import ConnectionSettings from '../components/ConnectionSettings.svelte';
   import ExportSettings from '../components/ExportSettings.svelte';
 
@@ -85,13 +86,19 @@
     }
   }
 
-  function downloadBackup() {
-    const blob = new Blob([`SliceWyse account backup\n\n${backup}\n\nYou need this text AND your backup password to restore your account.\n`], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'slicewyse-backup.txt';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  async function downloadBackup() {
+    backupProblem = '';
+    try {
+      await saveFiles([
+        {
+          name: 'slicewyse-backup.txt',
+          text: `SliceWyse account backup\n\n${backup}\n\nYou need this text AND your backup password to restore your account.\n`,
+          type: 'text/plain',
+        },
+      ]);
+    } catch {
+      backupProblem = 'Couldn’t save the file. Use Copy instead and keep the text somewhere safe.';
+    }
   }
 
   // --- sign out / switch account

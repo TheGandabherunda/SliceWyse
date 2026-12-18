@@ -11,7 +11,7 @@ const tsRules = {
 };
 
 export default [
-  { ignores: ['dist/', 'dev-dist/', 'coverage/', 'playwright-report/', 'test-results/', 'node_modules/', '.cocreate/'] },
+  { ignores: ['dist/', 'dev-dist/', 'coverage/', 'playwright-report/', 'test-results/', 'node_modules/', '.cocreate/', 'android/app/build/', 'android/build/'] },
   {
     files: ['**/*.ts'],
     languageOptions: {
