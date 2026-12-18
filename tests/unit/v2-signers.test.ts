@@ -16,10 +16,9 @@ import {
   type RemoteSignerConnection,
 } from '../../src/v2/sync/signers';
 import { MarmotSync } from '../../src/v2/sync/MarmotSync';
-import { parseInvite } from '../../src/v2/sync/invites';
 import { FakeRelay, TEST_RELAY, fakeNetwork } from '../helpers/marmotHarness';
 import { MemoryGroupStore } from '../helpers/memoryGroupStore';
-import { makeDevice } from '../helpers/syncDevice';
+import { makeDevice, inviteFrom } from '../helpers/syncDevice';
 
 const draft: EventTemplate = { kind: 1, created_at: 1_700_000_000, tags: [], content: 'hi' };
 
@@ -103,9 +102,8 @@ describe('encrypted groups with a signer that is not a key on this device', () =
     });
 
     const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    await bob.requestJoin(parsed.invite);
+    const invite = await inviteFrom(alice, link);
+    await bob.requestJoin(invite);
     await alice.sync.tick();
     expect((await bob.tick()).joined).toEqual([groupId]);
     expect(records.groups.get(groupId)?.name).toBe('Trip');
@@ -116,8 +114,7 @@ describe('encrypted groups with a signer that is not a key on this device', () =
     const alice = makeDevice(relay, 'Alice');
     const groupId = await alice.sync.createGroup('Trip', 'INR');
     const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
+    const invite = await inviteFrom(alice, link);
 
     // The app thinks it is account A, but the extension has since switched to account B.
     const a = generateSecretKey();
@@ -133,6 +130,6 @@ describe('encrypted groups with a signer that is not a key on this device', () =
       groupStore: new MemoryGroupStore(),
       state: new InMemoryKeyValueStore<unknown>(),
     });
-    await expect(confused.requestJoin(parsed.invite)).rejects.toThrow(/different account/);
+    await expect(confused.requestJoin(invite)).rejects.toThrow(/different account/);
   });
 });

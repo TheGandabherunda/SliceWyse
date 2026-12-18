@@ -178,13 +178,17 @@ export async function renameGroup(groupId: string, name: string): Promise<void> 
   await record(groupId, 'GROUP_UPDATED', { groupId, name: trimmed, parentEventIds: [], updatedAt: Date.now() });
 }
 
-/** An invite link for an encrypted group. */
-export async function createInviteLink(groupId: string): Promise<string> {
+/**
+ * An invite link for an encrypted group. `published` is false when the link's details haven't
+ * reached any relay yet (offline): the link works once this phone is back online.
+ */
+export async function createInviteLink(groupId: string): Promise<{ link: string; published: boolean }> {
   const sync = currentSync();
   if (!sync) throw new NeedsEncryptedSyncError();
   if (!(await isEncryptedGroup(groupId))) {
     throw new UserError('This group was made with an earlier version and can’t be shared. Make a new group to invite people.');
   }
   const appUrl = IS_NATIVE_APP ? PUBLIC_APP_URL : `${location.origin}${location.pathname}`;
-  return (await sync.createInvite(groupId, appUrl)).link;
+  const { link, published } = await sync.createInvite(groupId, appUrl);
+  return { link, published };
 }

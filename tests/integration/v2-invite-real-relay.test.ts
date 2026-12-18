@@ -65,12 +65,20 @@ describe.skipIf(!enabled)('invite and join over a real relay', () => {
       createdBy: alice.sync.pubkey,
       parentEventIds: [],
     });
-    const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
+    const { link, published } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
     const parsed = parseInvite(link);
     if (!parsed.ok) throw new Error(parsed.problem);
-    log('Alice', { created: groupId.slice(0, 12), invites: (await alice.sync.invites()).length });
+    log('Alice', { created: groupId.slice(0, 12), link: link.length, published, invites: (await alice.sync.invites()).length });
 
-    await bob.sync.requestJoin(parsed.invite);
+    // A short link: Bob looks its details up on the real relay, as the join screen does.
+    let invite = parsed.kind === 'full' ? parsed.invite : null;
+    if (parsed.kind === 'short') {
+      const found = await bob.sync.lookUpInvite(parsed.secret);
+      log('Bob', { lookedUp: found.ok ? found.invite.groupName : found.reason });
+      if (!found.ok) throw new Error(`invite details ${found.reason}`);
+      invite = found.invite;
+    }
+    await bob.sync.requestJoin(invite!);
     log('Bob', { asked: (await bob.sync.pendingJoins()).map((p) => p.hash.slice(0, 8)) });
 
     let joined = false;

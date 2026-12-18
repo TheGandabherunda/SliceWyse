@@ -5,17 +5,15 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { makeDevice, inviteFrom } from '../helpers/syncDevice';
 import { db } from '../../src/infrastructure/db/SliceWyseDatabase';
 import { applyGroupEvent } from '../../src/v2/sync/applyGroupEvent';
 import type { GroupEvent } from '../../src/v2/sync/GroupEvents';
 
 async function join(inviter: ReturnType<typeof makeDevice>, joiner: ReturnType<typeof makeDevice>, groupId: string, others: ReturnType<typeof makeDevice>[] = []) {
   const { link } = await inviter.sync.createInvite(groupId, 'https://slicewyse.app/');
-  const parsed = parseInvite(link);
-  if (!parsed.ok) throw new Error(parsed.problem);
-  await joiner.sync.requestJoin(parsed.invite);
+  const invite = await inviteFrom(joiner, link);
+  await joiner.sync.requestJoin(invite);
   for (let r = 0; r < 3; r++) for (const d of [inviter, joiner, ...others]) await d.sync.tick();
 }
 

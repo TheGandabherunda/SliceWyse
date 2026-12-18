@@ -5,6 +5,7 @@
   import { signOut, signOutRisks } from '../../account';
   import { APP_VERSION, AUTHOR_NAME, AUTHOR_URL, PRIVACY_URL, SOURCE_URL } from '../../app-info';
   import { UserError, messageFor } from '../../userError';
+  import ConnectionSettings from '../components/ConnectionSettings.svelte';
 
   interface Props {
     me: string;
@@ -155,6 +156,8 @@
     </div>
     <p class="v2-cap help">Auto follows your phone. Black is pure black, for OLED screens.</p>
   </section>
+
+  <ConnectionSettings />
 
   <!-- Backup -->
   <section class="card" aria-labelledby="backup-h">

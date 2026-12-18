@@ -8,8 +8,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { advanceClock, makeDevice, type Device } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { advanceClock, makeDevice, type Device, inviteFrom } from '../helpers/syncDevice';
 import { ADMIT_TURN_MS } from '../../src/v2/sync/MarmotSync';
 
 const APP = 'https://slicewyse.app/';
@@ -32,10 +31,9 @@ function expense(groupId: string, payer: string, id: string, title: string, cent
 
 async function inviteAndJoin(groupId: string, inviter: Device, joiner: Device) {
   const { link } = await inviter.sync.createInvite(groupId, APP);
-  const parsed = parseInvite(link);
-  if (!parsed.ok) throw new Error(parsed.problem);
-  await joiner.sync.requestJoin(parsed.invite);
-  return parsed.invite;
+  const invite = await inviteFrom(joiner, link);
+  await joiner.sync.requestJoin(invite);
+  return invite;
 }
 
 describe('Invite links', () => {

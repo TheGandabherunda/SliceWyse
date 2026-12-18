@@ -43,8 +43,9 @@
   let groupData = $state<GroupData | null>(null);
   let groupMissing = $state(false);
 
-  /** An invite link that was opened (#/join/…), shown as the Join screen. */
-  let joinLink = $state<string | null>(location.hash.startsWith('#/join/') ? location.href : null);
+  /** An invite link that was opened (short #/j/… or long #/join/…), shown as the Join screen. */
+  const isInviteHash = (hash: string) => hash.startsWith('#/j/') || hash.startsWith('#/join/');
+  let joinLink = $state<string | null>(isInviteHash(location.hash) ? location.href : null);
 
   let addOpen = $state(false);
   /** The expense whose details are open (tapped in a group), if any. */
@@ -114,8 +115,14 @@
   // Encrypted sync: start once, and refresh the screens whenever a round brings something new.
   $effect(() => {
     void startSync();
+    // Groups this phone has fallen behind on; screens reload only when that list changes.
+    let behindKey = '';
     return onSyncChange((_status, last) => {
-      if (last && (last.changedGroups.length || last.joined.length || last.admitted.length)) afterChange();
+      if (!last) return;
+      const nowBehind = [...(last.behind ?? [])].sort().join(',');
+      const behindChanged = nowBehind !== behindKey;
+      behindKey = nowBehind;
+      if (last.changedGroups.length || last.joined.length || last.admitted.length || behindChanged) afterChange();
     });
   });
 
@@ -144,7 +151,7 @@
 
   $effect(() => {
     const sync = () => {
-      if (location.hash.startsWith('#/join/')) {
+      if (isInviteHash(location.hash)) {
         joinLink = location.href;
         return;
       }

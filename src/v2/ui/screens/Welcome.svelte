@@ -29,10 +29,14 @@
   // svelte-ignore state_referenced_locally
   let stage = $state<Stage>(start);
 
-  /** Opened from an invite link before having an account: say so, and carry on to it afterwards. */
+  /**
+   * Opened from an invite link before having an account: say so, and carry on to it afterwards.
+   * A long link carries the group's name; a short one is looked up after sign-up, on the join screen.
+   */
   const invite = (() => {
     const p = parseInvite(location.href);
-    return p.ok ? p.invite : null;
+    if (!p.ok) return null;
+    return p.kind === 'full' ? { invitedBy: p.invite.invitedBy, groupName: p.invite.groupName } : { invitedBy: '', groupName: '' };
   })();
   const hasExtension = !!detectExtension();
 
@@ -267,7 +271,11 @@
             <span class="v2-tile t2" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2" /></svg>
             </span>
-            <p><b>{invite.invitedBy}</b> invited you to <b>{invite.groupName}</b>. Get started and you’ll join it next.</p>
+            {#if invite.groupName}
+              <p><b>{invite.invitedBy}</b> invited you to <b>{invite.groupName}</b>. Get started and you’ll join it next.</p>
+            {:else}
+              <p>You’ve been <b>invited to a group</b>. Get started and you’ll see it next.</p>
+            {/if}
           </div>
         {/if}
         <button class="v2-pill primary go" onclick={() => go('create')}>Get started</button>

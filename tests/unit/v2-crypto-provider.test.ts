@@ -7,8 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ciphersuites, defaultCryptoProvider } from '@internet-privacy/marmot-ts/mls';
 import { cryptoProvider, ed25519Seed } from '../../src/v2/sync/cryptoProvider';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { makeDevice, inviteFrom } from '../helpers/syncDevice';
 
 const SUITE = ciphersuites.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -43,9 +42,8 @@ describe('crypto provider', () => {
     const bob = makeDevice(relay, 'Bob');
     const groupId = await alice.sync.createGroup('Trip', 'INR');
     const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    await bob.sync.requestJoin(parsed.invite);
+    const invite = await inviteFrom(bob, link);
+    await bob.sync.requestJoin(invite);
     for (let r = 0; r < 3; r++) for (const d of [alice, bob]) await d.sync.tick();
 
     await alice.sync.send(groupId, 'EXPENSE_CREATED', {

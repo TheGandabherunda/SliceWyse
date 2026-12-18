@@ -58,7 +58,7 @@ describe('MarmotSync', () => {
     const alice = makeDevice(relay, 'Alice');
     const groupId = await alice.sync.createGroup('Office lunches', 'INR');
     const result = await alice.sync.tick();
-    expect(result).toEqual({ changedGroups: [], joined: [], admitted: [] });
+    expect(result).toEqual({ changedGroups: [], joined: [], admitted: [], behind: [] });
     expect(alice.records.groups.get(groupId)?.name).toBe('Office lunches');
   });
 });

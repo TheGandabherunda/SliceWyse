@@ -1,13 +1,9 @@
 import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools';
 import type { NostrNetworkInterface, PublishResponse } from '@internet-privacy/marmot-ts';
+import { DEFAULT_RELAYS, type RelayHealth } from './relays';
 
-/**
- * Public relays used when a user has not published their own relay list.
- * Each was checked to accept and give back every kind SliceWyse uses (join requests,
- * invites, group messages, joining details) without signing in. relay.damus.io was dropped
- * because it doesn't return invites to readers who haven't signed in.
- */
-export const DEFAULT_RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://offchain.pub'];
+/** The tested relays (see relays.ts); re-exported for older imports. */
+export { DEFAULT_RELAYS };
 
 /** Marmot (kind 10050 DM inbox / kind 10051 key-package) and general (kind 10002) relay lists. */
 const INBOX_LIST_KINDS = [10050, 10051, 10002];
@@ -20,6 +16,8 @@ export interface PoolNetworkOptions {
   /** How long a one-off request waits for relays before returning what it has. */
   requestTimeoutMs?: number;
   publishTimeoutMs?: number;
+  /** Records how each relay answered, for the Connection settings and moving groups. */
+  health?: RelayHealth;
 }
 
 function asArray(filters: Filter | Filter[]): Filter[] {
@@ -49,9 +47,10 @@ export function inboxRelaysFrom(events: NostrEvent[]): string[] {
 /** {@link NostrNetworkInterface} for Marmot on real relays, via nostr-tools' SimplePool. */
 export class PoolNetwork implements NostrNetworkInterface {
   readonly pool: SimplePool;
-  private readonly fallbackRelays: string[];
+  private fallbackRelays: string[];
   private readonly requestTimeoutMs: number;
   private readonly publishTimeoutMs: number;
+  private readonly health?: RelayHealth;
 
   constructor(opts: PoolNetworkOptions = {}) {
     this.pool =
@@ -64,11 +63,29 @@ export class PoolNetwork implements NostrNetworkInterface {
     this.fallbackRelays = opts.fallbackRelays ?? DEFAULT_RELAYS;
     this.requestTimeoutMs = opts.requestTimeoutMs ?? 6000;
     this.publishTimeoutMs = opts.publishTimeoutMs ?? 8000;
+    this.health = opts.health;
+  }
+
+  /** Changes which relays are used when a caller doesn't name any (the Connection settings). */
+  setFallbackRelays(relays: string[]): void {
+    if (relays.length) this.fallbackRelays = [...relays];
   }
 
   async publish(relays: string[], event: NostrEvent): Promise<Record<string, PublishResponse>> {
     const targets = relays.length ? relays : this.fallbackRelays;
-    const attempts = this.pool.publish(targets, event, { maxWait: this.publishTimeoutMs });
+    const started = Date.now();
+    const attempts = targets.map((url) =>
+      this.pool.publish([url], event, { maxWait: this.publishTimeoutMs })[0]!.then(
+        (value) => {
+          this.health?.record(url, true, Date.now() - started);
+          return value;
+        },
+        (reason) => {
+          this.health?.record(url, false, Date.now() - started);
+          throw reason;
+        },
+      ),
+    );
     const settled = await Promise.allSettled(attempts);
     const out: Record<string, PublishResponse> = {};
     settled.forEach((r, i) => {
@@ -83,10 +100,38 @@ export class PoolNetwork implements NostrNetworkInterface {
 
   async request(relays: string[], filters: Filter | Filter[]): Promise<NostrEvent[]> {
     const targets = relays.length ? relays : this.fallbackRelays;
-    const results = await Promise.all(
-      asArray(filters).map((f) => this.pool.querySync(targets, f, { maxWait: this.requestTimeoutMs })),
-    );
+    const results = await Promise.all(asArray(filters).map((f) => this.queryEach(targets, f)));
     return dedupe(results.flat());
+  }
+
+  /**
+   * Asks each relay on its own, so one slow or dead relay is recorded as such without holding
+   * up the others. A relay that doesn't finish answering in time still counts as reached if it
+   * connected; one that can't be connected to at all counts as failed.
+   */
+  private async queryEach(targets: string[], filter: Filter): Promise<NostrEvent[]> {
+    const perRelay = await Promise.all(
+      targets.map(async (url) => {
+        const started = Date.now();
+        let connected = false;
+        try {
+          await this.pool.ensureRelay(url, { connectionTimeout: this.requestTimeoutMs });
+          connected = true;
+        } catch {
+          this.health?.record(url, false, Date.now() - started);
+          return [] as NostrEvent[];
+        }
+        try {
+          const events = await this.pool.querySync([url], filter, { maxWait: this.requestTimeoutMs });
+          this.health?.record(url, true, Date.now() - started);
+          return events;
+        } catch {
+          this.health?.record(url, connected, Date.now() - started);
+          return [] as NostrEvent[];
+        }
+      }),
+    );
+    return perRelay.flat();
   }
 
   subscription(relays: string[], filters: Filter | Filter[]) {

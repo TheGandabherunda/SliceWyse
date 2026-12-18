@@ -20,6 +20,8 @@
   --owed-soft: #dce7d6;
   --owe: #a2473e;
   --owe-soft: #f3dcd6;
+  /* Amber, for "slow but working" (e.g. a relay in Connection settings). */
+  --warn: #9a6512;
   --ring: #8e3f2a;
   --shadow: 0 1px 2px rgba(60, 45, 30, 0.06), 0 8px 24px rgba(60, 45, 30, 0.07);
   /* Cards float on a soft glow in the accent colour (light only; dark and black override it). */
@@ -62,6 +64,7 @@
   --owed-soft: #1c2b21;
   --owe: #f09a8a;
   --owe-soft: #34201d;
+  --warn: #e3b45e;
   --ring: #f0a585;
   --shadow: 0 0 0 1px #2b2825;
   /* Dark: lifted. Light catches the top edge; a faint white glow sits under the card. */
@@ -94,6 +97,7 @@
   --owed-soft: #dceee2;
   --owe: #a33a33;
   --owe-soft: #f6e1de;
+  --warn: #93600f;
   --ring: #0b5c56;
   --shadow: 0 1px 2px rgba(20, 35, 50, 0.06), 0 8px 24px rgba(20, 35, 50, 0.07);
   --card-glow: 0 2px 6px rgba(15, 118, 110, 0.10), 0 16px 36px rgba(15, 118, 110, 0.15);
@@ -133,6 +137,7 @@
   --owed-soft: #172a20;
   --owe: #f09a8a;
   --owe-soft: #33201e;
+  --warn: #e3b45e;
   --ring: #63cabd;
   --shadow: 0 0 0 1px #232c32;
   --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 26px -14px rgba(255, 255, 255, 0.09);

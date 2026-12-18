@@ -5,8 +5,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice, type Device } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { makeDevice, type Device, inviteFrom } from '../helpers/syncDevice';
 
 async function twoPeople() {
   const relay = new FakeRelay();
@@ -15,9 +14,8 @@ async function twoPeople() {
   const bob = makeDevice(relay, 'Bob');
   const groupId = await alice.sync.createGroup('Trip', 'INR');
   const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
-  const parsed = parseInvite(link);
-  if (!parsed.ok) throw new Error(parsed.problem);
-  await bob.sync.requestJoin(parsed.invite);
+  const invite = await inviteFrom(bob, link);
+  await bob.sync.requestJoin(invite);
   for (let r = 0; r < 3; r++) for (const d of [alice, bob]) await d.sync.tick();
   return { relay, offline, alice, bob, groupId };
 }

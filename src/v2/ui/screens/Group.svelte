@@ -3,6 +3,7 @@
   import GroupIcon from '../components/GroupIcon.svelte';
   import Avatar from '../components/Avatar.svelte';
   import { nameIn, type GroupData } from '../data';
+  import { currentSync } from '../../sync/syncRuntime';
   import {
     expenseImpact,
     formatMoney,
@@ -60,6 +61,34 @@
   );
 
   const others = $derived(data.group.members.filter((m) => m.pubkey.value !== me));
+
+  /**
+   * True when this phone can no longer read the group: messages it missed were deleted from the
+   * relays before it caught up. Checked again each time the group's data is reloaded.
+   */
+  let behind = $state(false);
+  $effect(() => {
+    const id = data.group.id;
+    void data.expenses.length;
+    void data.settlements.length;
+    let alive = true;
+    const sync = currentSync();
+    if (!sync) {
+      behind = false;
+      return;
+    }
+    sync
+      .groupHealth(id)
+      .then((h) => {
+        if (alive) behind = h.state === 'behind';
+      })
+      .catch(() => {
+        if (alive) behind = false;
+      });
+    return () => {
+      alive = false;
+    };
+  });
 </script>
 
 <main class="v2-page">
@@ -89,6 +118,18 @@
     </span>
     <span class="v2-cap">{others.length === 0 ? 'Just you so far' : `You + ${others.length}`}</span>
   </div>
+
+  {#if behind}
+    <div class="behind" role="status">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+      <div>
+        <p class="behind-title">This phone has fallen behind</p>
+        <p class="v2-cap">
+          It was away too long, and the servers no longer have some messages it missed. What you see here may be out of date. Ask someone in the group for a new invite to rejoin.
+        </p>
+      </div>
+    </div>
+  {/if}
 
   <div class="balance">
     <BalanceCard {lines} {detail} size="lg">
@@ -157,6 +198,16 @@
 </main>
 
 <style>
+  .behind {
+    display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 14px 16px;
+    border-radius: var(--r-lg); background: var(--owe-soft); color: var(--owe);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--owe) 35%, transparent);
+  }
+  .behind svg { flex: none; margin-top: 1px; }
+  .behind p { margin: 0; }
+  .behind .v2-cap { margin-top: 4px; color: var(--ink-2); }
+  .behind-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+  :global(:root[data-theme='dark'][data-black]) .behind { background: var(--bg); box-shadow: inset 0 0 0 1px var(--owe); }
   .gname { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 2px; }
   .gname h1 { overflow-wrap: anywhere; }
   .name-btn {

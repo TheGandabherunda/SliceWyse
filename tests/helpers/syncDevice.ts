@@ -8,6 +8,8 @@ import { localSigner } from '../../src/v2/sync/signers';
 import { MarmotDatabase, marmotStores } from '../../src/v2/sync/IdbKeyValueStore';
 import { MemoryGroupStore } from './memoryGroupStore';
 import type { Avatar } from '../../src/domain/value-objects/Avatar';
+import type { RelayHealth } from '../../src/v2/sync/relays';
+import { parseInvite, type InviteLinkData } from '../../src/v2/sync/invites';
 import { FakeRelay, TEST_RELAY, fakeNetwork } from './marmotHarness';
 
 export interface Device {
@@ -60,6 +62,19 @@ export function advanceClock(ms: number): void {
   testClock.offsetMs += ms;
 }
 
+/**
+ * The invite behind a link, as a joining phone gets it: a long link carries it, a short link's
+ * details are looked up on the relays. Throws with the reason if it can't be read.
+ */
+export async function inviteFrom(joiner: Device, link: string): Promise<InviteLinkData> {
+  const parsed = parseInvite(link);
+  if (!parsed.ok) throw new Error(parsed.problem);
+  if (parsed.kind === 'full') return parsed.invite;
+  const found = await joiner.sync.lookUpInvite(parsed.secret);
+  if (!found.ok) throw new Error(`invite details ${found.reason}`);
+  return found.invite;
+}
+
 export function makeDevice(
   relay: FakeRelay,
   name: string,
@@ -69,6 +84,9 @@ export function makeDevice(
     hidden?: Set<string>;
     offline?: { value: boolean };
     avatar?: Avatar | null;
+    /** The relays this phone uses (default: the one test relay). The fake relay ignores names. */
+    relays?: string[];
+    health?: Pick<RelayHealth, 'failingSince'>;
   } = {},
 ): Device {
   const secretKeyHex = opts.secretKeyHex ?? bytesToHex(generateSecretKey());
@@ -95,7 +113,8 @@ export function makeDevice(
         : opts.hidden
           ? hidingNetwork(relay, opts.hidden)
           : fakeNetwork(relay),
-      relays: [TEST_RELAY],
+      relays: opts.relays ?? [TEST_RELAY],
+      health: opts.health,
       clientId,
       stores: db ? (marmotStores(db) as unknown as MarmotStores) : memoryStores,
       groupStore: records,

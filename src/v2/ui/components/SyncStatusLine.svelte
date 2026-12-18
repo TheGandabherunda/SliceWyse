@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { currentSync, onSyncChange, type SyncStatus } from '../../sync/syncRuntime';
+  import { currentSync, onSyncChange, retryNow, type SyncStatus } from '../../sync/syncRuntime';
 
   /** Bumped after every local change, so a freshly queued change shows up straight away. */
   let { refreshKey = 0 }: { refreshKey?: number } = $props();
@@ -35,24 +35,33 @@
   });
 
   const offline = $derived(!online || status === 'offline');
+  /** Online, but no relay has answered for a few rounds. */
+  const unreachable = $derived(!offline && status === 'unreachable');
   const changes = $derived(`${unsent} ${unsent === 1 ? 'change' : 'changes'}`);
   const text = $derived(
     offline
       ? unsent > 0
         ? `Offline · ${changes} saved on this phone, will send when you’re back online`
         : 'Offline · changes you make are saved on this phone'
-      : unsent > 0
-        ? status === 'syncing'
-          ? `Sending ${changes}…`
-          : `${changes} waiting to send`
-        : '',
+      : unreachable
+        ? unsent > 0
+          ? `Can’t reach the servers · ${changes} saved on this phone`
+          : 'Can’t reach the servers · your changes are saved on this phone'
+        : unsent > 0
+          ? status === 'syncing'
+            ? `Sending ${changes}…`
+            : `${changes} waiting to send`
+          : '',
   );
 </script>
 
 {#if text}
   <div class="sync-line" role="status">
-    <span class="dot" class:off={offline} aria-hidden="true"></span>
+    <span class="dot" class:off={offline || unreachable} aria-hidden="true"></span>
     <span>{text}</span>
+    {#if unreachable}
+      <button type="button" class="retry" onclick={retryNow}>Retry</button>
+    {/if}
   </div>
 {/if}
 
@@ -84,4 +93,21 @@
     background: var(--accent);
   }
   .dot.off { background: var(--ink-3); }
+  .retry {
+    position: relative;
+    flex: none;
+    min-height: 32px;
+    margin: -4px -6px -4px 4px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  /* A 44px tap area without making the pill taller. */
+  .retry::after { content: ''; position: absolute; inset: -6px -4px; }
+  .retry:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 </style>

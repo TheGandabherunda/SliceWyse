@@ -10,9 +10,8 @@ import { DexieGroupRepository } from '../../src/infrastructure/repositories/Dexi
 import { DexieGroupStore } from '../../src/v2/sync/DexieGroupStore';
 import { applyGroupEvent } from '../../src/v2/sync/applyGroupEvent';
 import { MemberProfileUpdatedPayloadSchema, type GroupEvent } from '../../src/v2/sync/GroupEvents';
-import { parseInvite } from '../../src/v2/sync/invites';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice, type Device } from '../helpers/syncDevice';
+import { makeDevice, type Device, inviteFrom } from '../helpers/syncDevice';
 
 describe('AvatarSchema', () => {
   it('accepts the four sets', () => {
@@ -58,9 +57,8 @@ describe('avatars between two phones', () => {
 
     const groupId = await alice.sync.createGroup('Trip', 'INR');
     const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    await bob.sync.requestJoin(parsed.invite);
+    const invite = await inviteFrom(bob, link);
+    await bob.sync.requestJoin(invite);
     await tick([alice, bob]);
 
     expect(bob.records.memberAvatar(groupId, alice.sync.pubkey)).toEqual({ set: 'animal', id: 'fox' });
@@ -83,9 +81,8 @@ describe('avatars between two phones', () => {
     const bob = makeDevice(relay, 'Bob');
     const groupId = await alice.sync.createGroup('Flat', 'INR');
     const { link } = await alice.sync.createInvite(groupId, 'https://slicewyse.app/');
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    await bob.sync.requestJoin(parsed.invite);
+    const invite = await inviteFrom(bob, link);
+    await bob.sync.requestJoin(invite);
     await tick([alice, bob]);
 
     await alice.sync.shareDisplayName('Ali');

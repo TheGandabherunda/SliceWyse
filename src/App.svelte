@@ -31,7 +31,7 @@
 {#if hasIdentity === null}
   <div class="loading" aria-busy="true" aria-label="Loading SliceWyse"><span class="spinner"></span></div>
 {:else if !hasIdentity}
-  <!-- An invite link (#/join/…) opened here stays in the address, so the Join screen opens next. -->
+  <!-- An invite link (#/j/… or #/join/…) opened here stays in the address, so the Join screen opens next. -->
   <Welcome onDone={checkIdentity} start={welcomeStart} />
 {:else if me}
   {#key me.pubkey}

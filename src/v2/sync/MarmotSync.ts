@@ -28,6 +28,7 @@ import { z } from 'zod';
 import type { AccountSigner } from './signers';
 import { cryptoProvider } from './cryptoProvider';
 import { AvatarSchema, type Avatar } from '../../domain/value-objects/Avatar';
+import { plannedGroupRelays, type RelayHealth } from './relays';
 import {
   decodeGroupEvent,
   groupEventIntent,
@@ -38,7 +39,18 @@ import {
   type GroupEventPayload,
   type GroupEventType,
 } from './GroupEvents';
-import { INVITE_TTL_MS, inviteFragment, inviteKeys, newInviteSecret, type InviteLinkData } from './invites';
+import {
+  INVITE_DETAILS_KIND,
+  INVITE_TTL_MS,
+  decodeInviteDetails,
+  encodeInviteDetails,
+  inviteKeys,
+  newShortSecret,
+  shortInviteFragment,
+  shortInviteKeys,
+  type InviteDetails,
+  type InviteLinkData,
+} from './invites';
 import type { GenericKeyValueStore } from '@internet-privacy/marmot-ts';
 import { UserError } from '../userError';
 
@@ -52,6 +64,18 @@ interface OutboxItem {
 /** Join requests: addressable, so a person's latest request for an invite replaces older ones. */
 export const JOIN_REQUEST_KIND = 30519;
 
+/** Short links this phone made, so it can keep their details on the relays until they expire. */
+const SHORT_INVITES_KEY = 'shortInvites';
+interface OwnShortInvite {
+  secret: string;
+  groupId: string;
+  expiresAt: number;
+  /** When a relay last accepted the details; 0 if never (made offline). */
+  sentAt: number;
+}
+/** How often open short links' details are sent again, in case a relay dropped them. */
+const RESEND_DETAILS_MS = 6 * 60 * 60 * 1000;
+
 /**
  * How long each member waits after the one before them in line to let a newcomer in.
  * Two members letting the same person in at once splits the group's encryption into two
@@ -60,6 +84,13 @@ export const JOIN_REQUEST_KIND = 30519;
  * order every phone works out the same way, one turn apart.
  */
 export const ADMIT_TURN_MS = 60_000;
+
+/**
+ * A group counts as fallen behind once messages have sat unopened this long: the one that
+ * would unlock them never arrived, most likely because a relay deleted it. Short gaps (a
+ * message arriving before the change it depends on) clear well within this.
+ */
+export const BEHIND_AFTER_MS = 30 * 60_000;
 
 /**
  * How long `me` waits after a join request was made before letting that person in, or
@@ -109,6 +140,8 @@ export interface MarmotSyncOptions {
   avatar?: Avatar | null;
   network: NostrNetworkInterface;
   relays: string[];
+  /** How each relay has been answering; used to move groups off relays that stopped working. */
+  health?: Pick<RelayHealth, 'failingSince'>;
   clientId: string;
   stores: MarmotStores;
   groupStore: GroupStore;
@@ -160,7 +193,12 @@ export interface TickResult {
   joined: string[];
   /** People we let in this tick (pubkey per group). */
   admitted: Array<{ groupId: string; pubkey: string }>;
+  /** Groups this phone can no longer read: messages it missed are gone from the relays. */
+  behind?: string[];
 }
+
+/** Why a group can't be read on this phone (shown on that group). */
+export type GroupHealth = { state: 'ok' } | { state: 'behind'; since: number };
 
 function asHexId(id: Uint8Array | string): string {
   return typeof id === 'string' ? id : Array.from(id, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -188,6 +226,11 @@ export class MarmotSync {
       cryptoProvider,
       ...opts.stores,
     } as unknown as MarmotClientOptions);
+  }
+
+  /** Uses a new relay list from now on (the Connection settings). Groups move over on their own. */
+  setRelays(relays: string[]): void {
+    if (relays.length) this.opts.relays = [...relays];
   }
 
   /** Name, relays and admins of a Marmot group. Throws if the group has no metadata yet. */
@@ -348,19 +391,87 @@ export class MarmotSync {
   // ---------------------------------------------------------------- invites
 
   /**
-   * Makes an invite link for a group. The secret goes only into the link; the group learns
-   * the invite's id and key (inside the encryption) so any member can admit people with it.
+   * Makes a short invite link for a group (about 70 characters). The secret goes only into the
+   * link; the group learns the invite's id and key (inside the encryption) so any member can
+   * admit people with it. The group's name, our name and its relays are published on the relays,
+   * encrypted, for the joiner to look up. `published` is false when no relay took them yet (for
+   * example offline); this phone keeps trying, and the link works once they're out.
    */
-  async createInvite(groupId: string, appUrl: string): Promise<{ link: string; data: InviteLinkData }> {
+  async createInvite(
+    groupId: string,
+    appUrl: string,
+  ): Promise<{ link: string; data: InviteLinkData; published: boolean }> {
     const group = await this.group(groupId);
-    const secret = newInviteSecret();
+    const secret = newShortSecret();
     const keys = inviteKeys(secret);
     const expiresAt = this.now() + INVITE_TTL_MS;
     await this.send(groupId, 'INVITE_CREATED', { groupId, hash: keys.hash, keyHex: keys.keyHex, expiresAt, createdBy: this.pubkey });
     await this.rememberInvite({ groupId, hash: keys.hash, keyHex: keys.keyHex, expiresAt, createdBy: this.pubkey });
     const view = this.view(group);
     const data: InviteLinkData = { secret, groupName: view.name, invitedBy: this.opts.displayName, relays: view.relays, expiresAt };
-    return { link: `${appUrl.replace(/#.*$/, '')}${inviteFragment(data)}`, data };
+
+    const mine = (await this.getList<OwnShortInvite>(SHORT_INVITES_KEY)).filter((i) => i.expiresAt > this.now());
+    mine.push({ secret, groupId, expiresAt, sentAt: 0 });
+    await this.setList(SHORT_INVITES_KEY, mine);
+    const published = await this.publishInviteDetails(secret, groupId, expiresAt).catch(() => false);
+    return { link: `${appUrl.replace(/#.*$/, '')}${shortInviteFragment(secret)}`, data, published };
+  }
+
+  /** Publishes a short link's details to the group's relays and this phone's relays. */
+  private async publishInviteDetails(secret: string, groupId: string, expiresAt: number): Promise<boolean> {
+    const view = this.view(await this.group(groupId));
+    const details = { groupName: view.name, invitedBy: this.opts.displayName, relays: view.relays, expiresAt };
+    const event = encodeInviteDetails(secret, details, Math.floor(this.now() / 1000));
+    const to = [...new Set([...this.opts.relays, ...view.relays])];
+    const results = await this.opts.network.publish(to, event as never);
+    const ok = Object.values(results).some((r) => r.ok);
+    if (ok) {
+      const list = await this.getList<OwnShortInvite>(SHORT_INVITES_KEY);
+      await this.setList(
+        SHORT_INVITES_KEY,
+        list.map((i) => (i.secret === secret ? { ...i, sentAt: this.now() } : i)),
+      );
+    }
+    return ok;
+  }
+
+  /**
+   * Re-sends the details of this phone's open short links: ones not out yet (made offline), and
+   * every few hours otherwise, in case a relay dropped them. Forgets expired ones.
+   */
+  private async resendInviteDetails(): Promise<void> {
+    const all = await this.getList<OwnShortInvite>(SHORT_INVITES_KEY);
+    const open = all.filter((i) => i.expiresAt > this.now());
+    if (open.length !== all.length) await this.setList(SHORT_INVITES_KEY, open);
+    const mine = new Set((await this.client.groups.listIds()).map(asHexId));
+    for (const i of open) {
+      if (!mine.has(i.groupId)) continue;
+      if (i.sentAt && this.now() - i.sentAt < RESEND_DETAILS_MS) continue;
+      await this.publishInviteDetails(i.secret, i.groupId, i.expiresAt).catch(() => false);
+    }
+  }
+
+  /**
+   * Finds a short link's details on the relays and checks them. 'not-found' covers a link whose
+   * details never went out, were dropped by every relay, or expired.
+   */
+  async lookUpInvite(
+    secret: string,
+  ): Promise<{ ok: true; invite: InviteLinkData } | { ok: false; reason: 'not-found' | 'expired' }> {
+    const k = shortInviteKeys(secret);
+    const events = await this.opts.network.request(this.opts.relays, [{ kinds: [INVITE_DETAILS_KIND], '#d': [k.lookup] }] as never);
+    let best: InviteDetails | null = null;
+    let bestAt = -1;
+    for (const ev of events as unknown as NostrEvent[]) {
+      const d = decodeInviteDetails(secret, ev);
+      if (d.ok && ev.created_at > bestAt) {
+        best = d.details;
+        bestAt = ev.created_at;
+      }
+    }
+    if (!best) return { ok: false, reason: 'not-found' };
+    if (best.expiresAt <= this.now()) return { ok: false, reason: 'expired' };
+    return { ok: true, invite: { secret, ...best } };
   }
 
   /**
@@ -461,14 +572,98 @@ export class MarmotSync {
   }
 
   private async runTick(): Promise<TickResult> {
-    const result: TickResult = { changedGroups: [], joined: [], admitted: [] };
+    const result: TickResult = { changedGroups: [], joined: [], admitted: [], behind: [] };
     await this.flushOutbox();
+    await this.resendInviteDetails().catch((e) => console.warn('SliceWyse: could not re-send invite details yet', e));
     await this.acceptWelcomes(result);
     for (const groupId of (await this.client.groups.listIds()).map(asHexId)) {
       if (await this.syncGroup(groupId)) result.changedGroups.push(groupId);
+      if ((await this.groupHealth(groupId)).state === 'behind') result.behind!.push(groupId);
+      else await this.moveRelaysIfNeeded(groupId).catch((e) => console.warn('SliceWyse: could not move group relays yet', e));
     }
     await this.admitJoiners(result);
     return result;
+  }
+
+  // ---------------------------------------------------------------- falling behind
+
+  /** Whether this phone can still read a group. */
+  async groupHealth(groupId: string): Promise<GroupHealth> {
+    const since = (await this.opts.state.getItem(`behind:${groupId}`)) as number | null;
+    return since ? { state: 'behind', since } : { state: 'ok' };
+  }
+
+  /**
+   * Records what one round of reading a group showed. A group counts as behind when the library
+   * says the history it needs is gone, when it's blocked, when messages newer than anything this
+   * phone has read won't open, or when messages have waited unopened for BEHIND_AFTER_MS (the
+   * one that would unlock them was most likely deleted). It clears once nothing is waiting and
+   * something new was read. Messages from before this phone joined are older than the first one
+   * it read, so they never count.
+   */
+  private async noteReadHealth(
+    groupId: string,
+    group: MarmotGroup,
+    newestRead: number,
+    unreadableAt: number[],
+    lostHistory: boolean,
+    stuck: number,
+  ): Promise<void> {
+    const readKey = `readAt:${groupId}`;
+    const behindKey = `behind:${groupId}`;
+    const stuckKey = `stuckSince:${groupId}`;
+    const readBefore = (await this.opts.state.getItem(readKey)) as number | null;
+    const readNow = Math.max(readBefore ?? 0, newestRead);
+    if (readNow > (readBefore ?? 0)) await this.opts.state.setItem(readKey, readNow);
+
+    // How long messages have sat unopened (reset whenever the waiting pool empties).
+    let stuckFor = 0;
+    if (stuck > 0) {
+      const since = (await this.opts.state.getItem(stuckKey)) as number | null;
+      if (since === null) await this.opts.state.setItem(stuckKey, this.now());
+      else stuckFor = this.now() - since;
+    } else {
+      await this.opts.state.removeItem(stuckKey);
+    }
+
+    const blocked = (group as unknown as { convergenceStatus?: string }).convergenceStatus === 'Blocked';
+    const stuckAfterRead = readNow > 0 && unreadableAt.some((t) => t > readNow);
+    if (lostHistory || blocked || stuckAfterRead || stuckFor >= BEHIND_AFTER_MS) {
+      if (!(await this.opts.state.getItem(behindKey))) await this.opts.state.setItem(behindKey, this.now());
+    } else if (stuck === 0 && newestRead > (readBefore ?? 0)) {
+      await this.opts.state.removeItem(behindKey);
+    }
+  }
+
+  // ---------------------------------------------------------------- moving relays
+
+  /**
+   * Moves a group off relays that have been failing for 3 days, and onto this phone's list
+   * (groups made before the 5-relay update get the two new ones). Members take turns, in the
+   * same order every phone works out, so normally only one of them makes the change.
+   */
+  private async moveRelaysIfNeeded(groupId: string): Promise<void> {
+    const group = await this.group(groupId);
+    if (!group.groupData) return;
+    if ((group as unknown as { convergenceStatus?: string }).convergenceStatus !== 'Settled') return;
+    const { relays: current } = this.view(group);
+    const health = this.opts.health ?? { failingSince: () => null };
+    const planned = plannedGroupRelays(current, this.opts.relays, health, this.now());
+    const planKey = `relayMove:${groupId}`;
+    if (!planned) {
+      await this.opts.state.removeItem(planKey);
+      return;
+    }
+    const id = `relays:${groupId}:${[...planned].sort().join(',')}`;
+    const noted = (await this.opts.state.getItem(planKey)) as { id: string; since: number } | null;
+    const since = noted?.id === id ? noted.since : this.now();
+    if (noted?.id !== id) await this.opts.state.setItem(planKey, { id, since });
+
+    const members = getGroupMemberPubkeys(group.state);
+    const wait = admitDelay(members, this.pubkey, undefined, id);
+    if (wait === null || this.now() < since + wait) return;
+    await this.client.groups.commit(groupId, { extraProposals: [Proposals.proposeUpdateMetadata({ relays: planned })] });
+    await this.opts.state.removeItem(planKey);
   }
 
   /**
@@ -531,10 +726,20 @@ export class MarmotSync {
       const r = decodeGroupEvent(data);
       if (r.ok) decoded.push(r.event);
     };
+    // Watch for signs this phone has fallen behind: messages newer than anything it could
+    // read that it can't open, or the library saying the history it needs is gone.
+    let newestRead = 0;
+    const unreadableAt: number[] = [];
+    let lostHistory = false;
     group.on('applicationMessage', onMessage);
     try {
-      for await (const _ of group.ingest([...events].sort((a, b) => a.created_at - b.created_at) as never)) {
-        /* drain */
+      for await (const r of group.ingest([...events].sort((a, b) => a.created_at - b.created_at) as never)) {
+        const res = r as unknown as { kind: string; event?: NostrEvent; reason?: string; disposition?: { kind: string; category?: string } };
+        const at = res.event?.created_at ?? 0;
+        if (res.kind === 'processed') newestRead = Math.max(newestRead, at);
+        else if (res.kind === 'unreadable') unreadableAt.push(at);
+        else if (res.reason === 'beyond-anchor' || res.reason === 'missing-retained-anchor') lostHistory = true;
+        else if (res.disposition?.kind === 'stale' && res.disposition.category === 'missing_history') lostHistory = true;
       }
     } finally {
       group.off('applicationMessage', onMessage);
@@ -544,6 +749,11 @@ export class MarmotSync {
       const newest = Math.max(...events.map((e) => e.created_at));
       await this.opts.state.setItem(sinceKey, Math.max(0, newest - 120));
     }
+    // Messages the library is holding because it can't open them yet. Normally they clear
+    // within a round or two (the message that unlocks them arrives); ones that linger mean the
+    // unlocking message is gone.
+    const stuck = (group as unknown as { pendingEvents?: () => NostrEvent[] }).pendingEvents?.().length ?? 0;
+    await this.noteReadHealth(groupId, group, newestRead, unreadableAt, lostHistory, stuck);
 
     for (const e of decoded) {
       if (e.type === 'INVITE_CREATED') {

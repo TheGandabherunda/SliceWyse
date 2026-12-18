@@ -6,8 +6,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { advanceClock, makeDevice, type Device } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { advanceClock, makeDevice, type Device, inviteFrom } from '../helpers/syncDevice';
 import { ADMIT_TURN_MS, admitDelay } from '../../src/v2/sync/MarmotSync';
 
 const APP = 'https://slicewyse.app/';
@@ -30,9 +29,8 @@ function expense(groupId: string, payer: string, id: string, title: string, cent
 
 async function ask(groupId: string, inviter: Device, joiner: Device) {
   const { link } = await inviter.sync.createInvite(groupId, APP);
-  const parsed = parseInvite(link);
-  if (!parsed.ok) throw new Error(parsed.problem);
-  await joiner.sync.requestJoin(parsed.invite);
+  const invite = await inviteFrom(joiner, link);
+  await joiner.sync.requestJoin(invite);
 }
 
 async function rounds(devices: Device[], n: number) {
@@ -80,9 +78,8 @@ describe('Who lets a newcomer in', () => {
 
     const { link } = await alice.sync.createInvite(groupId, APP);
     await carol.sync.tick(); // Carol knows about the invite too
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    await bob.sync.requestJoin(parsed.invite);
+    const invite = await inviteFrom(bob, link);
+    await bob.sync.requestJoin(invite);
 
     // Both have the app open when Bob asks. Carol doesn't act: it's Alice's turn.
     expect((await carol.sync.tick()).admitted).toEqual([]);

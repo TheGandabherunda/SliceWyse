@@ -12,7 +12,7 @@ const base = {
 describe('invite links', () => {
   it('round-trip through a full link, including non-English names', () => {
     const link = `https://slicewyse.app/${inviteFragment(base)}`;
-    expect(parseInvite(link)).toEqual({ ok: true, invite: base });
+    expect(parseInvite(link)).toEqual({ ok: true, kind: 'full', invite: base });
   });
 
   it('only put URL-safe characters in the link', () => {

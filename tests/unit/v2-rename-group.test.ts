@@ -10,8 +10,7 @@ import { applyGroupEvent } from '../../src/v2/sync/applyGroupEvent';
 import type { GroupEvent } from '../../src/v2/sync/GroupEvents';
 import { renameGroup } from '../../src/v2/sync/writes';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { makeDevice, inviteFrom } from '../helpers/syncDevice';
 
 const GROUP_ID = 'grp_rename';
 const alice = 'a'.repeat(64);
@@ -74,9 +73,8 @@ describe('Renaming on one phone shows on the other', () => {
     const b = makeDevice(relay, 'Bob');
     const groupId = await a.sync.createGroup('Trip', 'INR');
     const { link } = await a.sync.createInvite(groupId, 'https://slicewyse.app/');
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    await b.sync.requestJoin(parsed.invite);
+    const invite = await inviteFrom(b, link);
+    await b.sync.requestJoin(invite);
     for (let r = 0; r < 3; r++) for (const d of [a, b]) await d.sync.tick();
     expect(b.records.groups.get(groupId)?.name).toBe('Trip');
 

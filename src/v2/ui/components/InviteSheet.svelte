@@ -13,6 +13,8 @@
   let { groupId, groupName, onClose }: Props = $props();
 
   let link = $state<string | null>(null);
+  /** False when the link was made offline: it works once this phone is back online. */
+  let published = $state(true);
   let problem = $state('');
   let copied = $state(false);
   let showQr = $state(false);
@@ -23,7 +25,9 @@
     problem = '';
     link = null;
     try {
-      link = await createInviteLink(groupId);
+      const made = await createInviteLink(groupId);
+      published = made.published;
+      link = made.link;
     } catch (e) {
       problem = messageFor(e, 'Could not make an invite link');
     }
@@ -103,6 +107,12 @@
       </button>
     </div>
     {#if problem}<p class="v2-cap err" role="alert">{problem}</p>{/if}
+    {#if !published}
+      <p class="offline-note" role="status">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        <span>You’re offline. You can share the link now; it starts working once this phone is back online.</span>
+      </p>
+    {/if}
     <p class="v2-cap fine">The link works for 7 days. Only people in the group can see who used it.</p>
   {/if}
 </div>
@@ -128,6 +138,11 @@
   .center { text-align: center; margin: 8px 0 0; }
   .actions { display: flex; gap: 10px; margin-top: 16px; }
   .fine { margin: 12px 2px 0; }
+  .offline-note {
+    display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px;
+    background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule); font-size: 14px; color: var(--ink-2);
+  }
+  .offline-note svg { flex: none; margin-top: 2px; color: var(--warn); }
   .err { color: var(--owe); margin: 10px 2px 0; }
   .making { display: flex; align-items: center; gap: 10px; padding: 18px 4px; color: var(--ink-2); font-size: 15px; }
   .problem { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 14px; background: var(--owe-soft); color: var(--owe); }

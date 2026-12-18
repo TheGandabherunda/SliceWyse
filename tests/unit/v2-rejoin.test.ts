@@ -8,8 +8,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { FakeRelay } from '../helpers/marmotHarness';
-import { makeDevice, type Device } from '../helpers/syncDevice';
-import { parseInvite } from '../../src/v2/sync/invites';
+import { makeDevice, type Device, inviteFrom } from '../helpers/syncDevice';
 
 const APP = 'https://slicewyse.app/';
 
@@ -24,9 +23,8 @@ function expense(groupId: string, payer: string, id: string, title: string, cent
 
 async function join(groupId: string, member: Device, joiner: Device) {
   const { link } = await member.sync.createInvite(groupId, APP);
-  const parsed = parseInvite(link);
-  if (!parsed.ok) throw new Error(parsed.problem);
-  await joiner.sync.requestJoin(parsed.invite);
+  const invite = await inviteFrom(joiner, link);
+  await joiner.sync.requestJoin(invite);
   await member.sync.tick();
   return joiner.sync.tick();
 }
@@ -72,9 +70,8 @@ describe('Restoring on a new phone', () => {
     // Bob (same phone, still in the group) opens another invite link by mistake.
     const { link } = await alice.sync.createInvite(groupId, APP);
     await bob.sync.tick(); // his phone learns about the new invite inside the group
-    const parsed = parseInvite(link);
-    if (!parsed.ok) throw new Error(parsed.problem);
-    expect(await bob.sync.requestJoin(parsed.invite)).toBe(groupId);
+    const invite = await inviteFrom(bob, link);
+    expect(await bob.sync.requestJoin(invite)).toBe(groupId);
     expect((await alice.sync.tick()).admitted).toEqual([]);
   });
 });
