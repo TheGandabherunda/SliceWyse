@@ -225,7 +225,12 @@ async function start(): Promise<MarmotSync | null> {
   failedRounds = 0;
   const marmotDb = new MarmotDatabase(`slicewyse-marmot-${identity.pubkey}`);
   openDb = marmotDb;
-  network = new PoolNetwork({ fallbackRelays: relays, health: relayHealth });
+  network = new PoolNetwork({
+    fallbackRelays: relays,
+    health: relayHealth,
+    // Relays that ask for a sign-in (NIP-42) get one, signed with the account key.
+    signAuth: async (draft) => signer.signEvent(draft),
+  });
   sync = new MarmotSync({
     signer,
     pubkey: identity.pubkey,
