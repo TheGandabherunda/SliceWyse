@@ -1,0 +1,134 @@
+name: Release Android app
+
+# Push a version tag (e.g. v0.9.0-beta.1) to build, sign and publish the APK.
+# The tag must match "version" in package.json. Versions with a "-" (beta, rc…) are published as
+# pre-releases.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64    the signing key file, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD_SLICEWYSE  its password (named so it doesn't clash with an
+#                                        organization secret of the same plain name)
+# Keep the key file and password backed up somewhere safe: every future update must be signed
+# with the same key, or phones will refuse to install it.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the tag matches package.json
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the signing key is set up
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_SLICEWYSE }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD_SLICEWYSE secrets are required. Not publishing an unsigned app."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and tests
+        run: |
+          npm run check
+          npm run test
+
+      - name: Build the app and copy it into the Android project
+        run: npm run build:android
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Build and sign the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_SLICEWYSE }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_SLICEWYSE }}
+          ANDROID_KEY_ALIAS: slicewyse
+          # Android only installs an update with a higher number; the run number only goes up.
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release-key"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          cd android
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$ANDROID_KEYSTORE_PATH"
+
+      - name: Check the signature and version
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -E "^package:"
+          "$tools/aapt" dump badging "$apk" | grep -q "versionName='${{ steps.version.outputs.version }}'"
+          mkdir -p out
+          cp "$apk" "out/SliceWyse-${{ steps.version.outputs.version }}.apk"
+          (cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Keep the signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SliceWyse-${{ steps.version.outputs.version }}
+          path: out/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the signed APK from the build
+        uses: actions/download-artifact@v4
+        with:
+          name: SliceWyse-${{ needs.build.outputs.version }}
+          path: out
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "SliceWyse $VERSION" \
+            --generate-notes \
+            $prerelease
