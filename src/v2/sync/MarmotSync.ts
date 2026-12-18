@@ -421,6 +421,10 @@ export class MarmotSync {
    * Returns the group id if this phone is already in it, otherwise null (finishes on a later tick).
    */
   async requestRejoin(r: { groupId: string; groupName: string; rejoinKey: string }): Promise<string | null> {
+    // Keep the key from the backup. Otherwise this phone's own backup, if saved before someone
+    // lets it back in, would leave it out, and the next new phone couldn't rejoin the group.
+    // (Only used to admit others once this phone is actually in the group.)
+    await this.rememberRejoinKey(r.groupId, r.rejoinKey);
     if (await this.client.groups.has(r.groupId)) return r.groupId;
     const inAlready = await this.requestJoin({
       secret: r.rejoinKey,

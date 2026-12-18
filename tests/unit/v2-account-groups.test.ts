@@ -7,7 +7,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { FakeRelay, fakeNetwork, TEST_RELAY } from '../helpers/marmotHarness';
-import { makeDevice, advanceClock, inviteFrom, type Device } from '../helpers/syncDevice';
+import { makeDevice, advanceClock, inviteFrom, testClock, type Device } from '../helpers/syncDevice';
 import { localSigner } from '../../src/v2/sync/signers';
 import { accountGroupIds, restoreAccountGroups, saveBackup } from '../../src/v2/sync/backup';
 import type { GroupEvent } from '../../src/v2/sync/GroupEvents';
@@ -40,6 +40,8 @@ async function save(d: Device, relay: FakeRelay) {
     store: d.records,
     groupIds: await accountGroupIds(d.sync),
     extras: (g) => d.sync.backupExtras(g),
+    // The test clock, so which saved copy is newest doesn't depend on how fast the machine is.
+    now: Date.now() + testClock.offsetMs,
   });
 }
 
@@ -99,10 +101,13 @@ describe('groups come back with your account', () => {
     await rounds([alice]);
     await save(alice, relay);
 
-    // New phone restores; before Bob is around, the phone saves its copy again…
+    // New phone restores (later); before Bob is around, the phone saves its copy again…
+    advanceClock(5 * 60 * 1000);
     const newPhone = makeDevice(relay, 'Alice', { secretKeyHex: alice.secretKeyHex });
     await restoreAccountGroups({ ...account(newPhone, relay), sync: newPhone.sync, apply: applyTo(newPhone) });
     expect(await accountGroupIds(newPhone.sync)).toEqual([flat]);
+    // …and that copy, now the newest, still has what a later phone needs to get back in.
+    expect(await newPhone.sync.rejoinKey(flat)).toBeTruthy();
     expect((await save(newPhone, relay)).groups).toBe(1);
 
     // …and that phone is lost too. A third phone (signed in later, so its request to rejoin is
