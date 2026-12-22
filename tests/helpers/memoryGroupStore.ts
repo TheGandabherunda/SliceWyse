@@ -39,15 +39,18 @@ export class MemoryGroupStore implements GroupStore {
       }
       case 'GROUP_SNAPSHOT': {
         const p = e.payload;
+        if (p.group.groupId !== groupId) return 'drop';
         const g = this.groups.get(groupId);
         if (!g) this.groups.set(groupId, structuredClone(p.group));
         else for (const m of p.group.members) if (!g.members.some((x) => x.pubkey === m.pubkey)) g.members.push(m);
-        for (const x of p.expenses) if (!this.expenses.has(x.id)) this.expenses.set(x.id, { ...x, isDeleted: x.isDeleted ?? false });
-        for (const s of p.settlements) if (!this.settlements.has(s.id)) this.settlements.set(s.id, { ...s, isDeleted: s.isDeleted ?? false });
+        const memberSet = new Set(p.group.members.map((m) => m.pubkey));
+        if (g) for (const m of g.members) memberSet.add(m.pubkey);
+        for (const x of p.expenses) if (x.groupId === groupId && !this.expenses.has(x.id)) this.expenses.set(x.id, { ...x, isDeleted: x.isDeleted ?? false });
+        for (const s of p.settlements) if (s.groupId === groupId && !this.settlements.has(s.id)) this.settlements.set(s.id, { ...s, isDeleted: s.isDeleted ?? false });
         for (const d of p.paymentDetails ?? []) {
+          if (!memberSet.has(d.pubkey)) continue;
           const key = `${groupId}:${d.pubkey}`;
-          const existing = this.paymentDetails.get(key);
-          if (!existing || existing.updatedAt < d.updatedAt) this.paymentDetails.set(key, { groupId, ...d });
+          if (!this.paymentDetails.has(key)) this.paymentDetails.set(key, { groupId, ...d });
         }
         break;
       }
@@ -63,7 +66,7 @@ export class MemoryGroupStore implements GroupStore {
       }
       case 'MEMBERSHIP_ADDED': {
         const g = this.groups.get(groupId);
-        if (!g) return 'wait';
+        if (!g || !this.isMember(groupId, e.author)) return 'wait';
         if (!g.members.some((m) => m.pubkey === e.payload.member.pubkey)) g.members.push(e.payload.member);
         break;
       }

@@ -1,3 +1,4 @@
+import './cspConfig';
 import { mount } from 'svelte';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/fraunces/full.css';

@@ -21,4 +21,9 @@ The design (MLS encryption via Marmot, how invites work, what relays can and can
 
 ## Supported versions
 
-Only the latest version, published at https://gandabherunda.dpdns.org/SliceWyse/, gets fixes.
+Only the latest release receives security fixes:
+
+- **Web app:** https://gandabherunda.dpdns.org/SliceWyse/
+- **Android app:** latest release APK from [GitHub Releases](https://github.com/TheGandabherunda/SliceWyse/releases) (verify with `SHA256SUMS.txt` and `sbom.cdx.json`)
+
+We aim to acknowledge private reports within a few days and publish fixes in the next release once verified.

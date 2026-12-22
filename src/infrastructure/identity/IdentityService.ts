@@ -83,8 +83,8 @@ export class IdentityService {
       throw new Error('NIP-07 extension not detected in browser');
     }
 
-    const pubkeyHex = await window.nostr.getPublicKey();
-    if (!pubkeyHex || !/^[0-9a-f]{64}$/i.test(pubkeyHex)) {
+    const pubkeyHex = (await window.nostr.getPublicKey())?.trim().toLowerCase();
+    if (!pubkeyHex || !/^[0-9a-f]{64}$/.test(pubkeyHex)) {
       throw new Error('Invalid public key returned by extension');
     }
 

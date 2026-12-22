@@ -12,6 +12,25 @@ import { isValidUpiId } from './ui/settleUp';
 
 export const NAME_MAX = 40;
 export const PASSWORD_MIN = 8;
+const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const NIP49_MIN_LOGN = 1;
+const NIP49_MAX_LOGN = 20;
+
+/** Reads the NIP-49 version and scrypt cost byte before calling decryptKey (prevents DoS on huge log_n). */
+function readNip49Header(text: string): { version: number; logn: number } | null {
+  const lower = text.toLowerCase();
+  if (!lower.startsWith('ncryptsec1') || lower.length < 14) return null;
+  const data = lower.slice('ncryptsec1'.length);
+  const w: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const v = BECH32_CHARSET.indexOf(data[i]!);
+    if (v < 0) return null;
+    w.push(v);
+  }
+  const version = (w[0]! << 3) | (w[1]! >> 2);
+  const logn = ((w[1]! & 0x03) << 6) | (w[2]! << 1) | (w[3]! >> 4);
+  return { version, logn };
+}
 
 export type Check = { ok: true; value: string } | { ok: false; problem: string };
 
@@ -67,7 +86,12 @@ export type RestoreResult = { ok: true; secretKeyHex: string; pubkey: string } |
 /** Opens a backup with its password. Never throws. */
 export function restoreBackup(backup: string, password: string): RestoreResult {
   const text = backup.trim();
-  if (!text.startsWith('ncryptsec1')) return { ok: false, problem: 'That isn’t a SliceWyse backup. It starts with ncryptsec1' };
+  if (!text.toLowerCase().startsWith('ncryptsec1')) return { ok: false, problem: 'That isn’t a SliceWyse backup. It starts with ncryptsec1' };
+  const header = readNip49Header(text);
+  if (!header || header.version !== 2) return { ok: false, problem: 'That isn’t a valid SliceWyse backup' };
+  if (header.logn < NIP49_MIN_LOGN || header.logn > NIP49_MAX_LOGN) {
+    return { ok: false, problem: 'This backup uses unsupported encryption settings and can’t be opened safely' };
+  }
   try {
     const sk = decryptKey(text, password);
     return { ok: true, secretKeyHex: bytesToHex(sk), pubkey: getPublicKey(sk) };
