@@ -1,1 +1,4 @@
-- Enable reproducible release builds by removing APK dependency and VCS metadata blocks and pinning the Node.js release version
+- Initial F-Droid release (0.9.2) with reproducible release build support and static version metadata for automatic update detection
+- Security hardening: cross-group snapshot isolation, verified join requests, scoped NIP-42 relay auth, bounded NIP-49 scrypt, strict CSP, and disabled Android auto-backup
+- Upgraded to Capacitor 8, Android API 36 target, and R8 release minification
+- Separate Save and Share actions for CSV/JSON exports and encrypted backups
