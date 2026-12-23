@@ -41,10 +41,10 @@ def appVersionCode = computeVersionCode(appVersion)
 def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
 
 android {
-    namespace "in.dpdns.gandabherunda.slicewyse"
+    namespace "org.gandabherunda.slicewyse"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "in.dpdns.gandabherunda.slicewyse"
+        applicationId "org.gandabherunda.slicewyse"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

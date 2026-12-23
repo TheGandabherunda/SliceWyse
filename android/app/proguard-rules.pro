@@ -2,8 +2,8 @@
 # Keep Capacitor bridge classes, annotations, and our custom SaveFilePlugin.
 -keepattributes *Annotation*,EnclosingMethod,Signature,InnerClasses,JavascriptInterface
 -keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
--keep class in.dpdns.gandabherunda.slicewyse.SaveFilePlugin { *; }
--keepclassmembers class in.dpdns.gandabherunda.slicewyse.SaveFilePlugin {
+-keep class org.gandabherunda.slicewyse.SaveFilePlugin { *; }
+-keepclassmembers class org.gandabherunda.slicewyse.SaveFilePlugin {
     @com.getcapacitor.PluginMethod public *;
     @com.getcapacitor.annotation.ActivityCallback *;
 }

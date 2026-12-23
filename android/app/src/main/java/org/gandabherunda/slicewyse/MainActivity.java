@@ -1,4 +1,4 @@
-package in.dpdns.gandabherunda.slicewyse;
+package org.gandabherunda.slicewyse;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
