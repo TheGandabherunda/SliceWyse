@@ -1,0 +1,1 @@
+- Use static literal versionCode and versionName in android/app/build.gradle so F-Droid detects updates automatically
