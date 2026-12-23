@@ -39,6 +39,8 @@ setNativeFileActions({
   },
 });
 
+void Filesystem.rmdir({ path: 'exports', directory: Directory.Cache, recursive: true }).catch(() => undefined);
+
 void App.addListener('backButton', () => {
   if (!handleBack()) void App.minimizeApp();
 });

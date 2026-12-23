@@ -145,6 +145,7 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
     }
     case 'GROUP_SNAPSHOT': {
       const p = event.payload as GroupEvent<'GROUP_SNAPSHOT'>['payload'];
+      if (p.group.groupId !== groupId) return 'rejected';
       if (!current) await groups.saveGroup(EventReducer.reduceGroup({ ...p.group, type: 'GROUP_CREATED' }));
       else {
         let merged = current;
@@ -155,20 +156,27 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
         }
         await groups.saveGroup(merged);
       }
+      const memberSet = new Set(p.group.members.map((m) => m.pubkey));
+      if (current) for (const m of current.members) memberSet.add(m.pubkey.value);
       for (const e of p.expenses) {
+        if (e.groupId !== groupId) continue;
         if (await expenses.getExpenseById(e.id)) continue;
         const expense = EventReducer.reduceExpense(e);
         await expenses.saveExpense(e.isDeleted ? EventReducer.reduceExpenseDelete(expense, e) : expense);
       }
       for (const s of p.settlements) {
-        if (!(await settlements.getSettlementById(s.id))) {
-          const settlement = EventReducer.reduceSettlement(s);
-          await settlements.saveSettlement(s.isDeleted ? EventReducer.reduceSettlementDelete(settlement) : settlement);
-        }
+        if (s.groupId !== groupId) continue;
+        if (await settlements.getSettlementById(s.id)) continue;
+        const settlement = EventReducer.reduceSettlement(s);
+        await settlements.saveSettlement(s.isDeleted ? EventReducer.reduceSettlementDelete(settlement) : settlement);
       }
       for (const d of p.paymentDetails) {
+        // Option A (non-breaking): only accept snapshot payment details for members of this group,
+        // and never let a snapshot overwrite an existing record (only the member's own
+        // MEMBER_PAYMENT_DETAILS event can update it).
+        if (!memberSet.has(d.pubkey)) continue;
         const existing = await db.payment_details.get([groupId, d.pubkey]);
-        if (!existing || existing.updatedAt < d.updatedAt) await db.payment_details.put({ groupId, ...d });
+        if (!existing) await db.payment_details.put({ groupId, ...d });
       }
       break;
     }
@@ -222,12 +230,12 @@ export async function applyGroupEvent(event: GroupEvent, groupId: string): Promi
       break;
     }
     case 'MEMBERSHIP_ADDED': {
-      if (!current) return 'waiting';
+      if (!current || !isMember(current, event.author)) return 'waiting';
       await groups.saveGroup(EventReducer.reduceMembershipAdd(current, event.payload));
       break;
     }
     case 'MEMBERSHIP_REMOVED': {
-      if (!current) return 'waiting';
+      if (!current || !isMember(current, event.author)) return 'waiting';
       await groups.saveGroup(EventReducer.reduceMembershipRemove(current, event.payload));
       break;
     }

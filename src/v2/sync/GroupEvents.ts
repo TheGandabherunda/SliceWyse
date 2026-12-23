@@ -28,10 +28,10 @@ const hex64 = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** A full copy of the group's records, sent to someone who has just joined. */
 export const GroupSnapshotPayloadSchema = z.object({
-  groupId: z.string().min(1),
+  groupId: z.string().min(1).max(128),
   group: GroupCreatedPayloadSchema.omit({ type: true }),
-  expenses: z.array(ExpenseCreatedPayloadSchema),
-  settlements: z.array(SettlementCreatedPayloadSchema.extend({ isDeleted: z.boolean().default(false) })),
+  expenses: z.array(ExpenseCreatedPayloadSchema).max(10_000),
+  settlements: z.array(SettlementCreatedPayloadSchema.extend({ isDeleted: z.boolean().default(false) })).max(10_000),
   /** Who this snapshot was sent for, and which invite they used (lets them clear "waiting to join"). */
   admitted: z.object({ pubkey: hex64, inviteHash: hex64 }).optional(),
   /** How members want to be paid back, as shared so far. Each was set by that member. */
@@ -44,6 +44,7 @@ export const GroupSnapshotPayloadSchema = z.object({
         updatedAt: z.number().int().positive(),
       }),
     )
+    .max(500)
     .default([]),
 });
 

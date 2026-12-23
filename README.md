@@ -32,7 +32,8 @@ SliceWyse is a progressive web app: install it from your browser, with no app st
 
 | Platform | Steps |
 |---|---|
-| **Android** (Chrome) | Open the app and tap **Install app** on the home screen, or use **⋮ → Add to Home screen**. |
+| **Android** (APK) | Download the latest signed APK from [GitHub Releases](https://github.com/TheGandabherunda/SliceWyse/releases) and verify it against `SHA256SUMS.txt`. |
+| **Android** (Chrome PWA) | Open the app and tap **Install app** on the home screen, or use **⋮ → Add to Home screen**. |
 | **iPhone / iPad** (Safari) | Open the app, tap **Share**, then **Add to Home Screen**. |
 | **Desktop** (Chrome, Edge) | Click the install icon in the address bar. |
 
@@ -49,7 +50,7 @@ Once installed, SliceWyse opens full-screen, works offline and updates itself au
 ```
 
 - **No backend.** The app is a set of static files. Everything runs on your device, and your data is stored there.
-- **Relays only relay.** Devices exchange messages through public Nostr relays run by independent operators. By default these are `nos.lol`, `relay.primal.net` and `offchain.pub`.
+- **Relays only relay.** Devices exchange messages through public Nostr relays run by independent operators. By default these are `nos.lol`, `relay.primal.net`, `offchain.pub`, `nostr.mom` and `relay.snort.social`.
 - **End-to-end encrypted groups.** Each group is an MLS group, built on the [Marmot](https://github.com/marmot-protocol/marmot) protocol for Nostr. Only members can read a group's expenses, names and payment details.
 - **Invites that don't need you online.** The invite secret stays in the part of the link browsers never send to a server. Any member who's online can admit the person you invited.
 

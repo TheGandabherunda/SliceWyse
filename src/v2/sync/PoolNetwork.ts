@@ -1,6 +1,6 @@
 import { SimplePool, type Event as NostrEvent, type EventTemplate, type Filter, type VerifiedEvent } from 'nostr-tools';
 import type { NostrNetworkInterface, PublishResponse } from '@internet-privacy/marmot-ts';
-import { DEFAULT_RELAYS, type RelayHealth } from './relays';
+import { DEFAULT_RELAYS, relayKey, type RelayHealth } from './relays';
 
 /** The tested relays (see relays.ts); re-exported for older imports. */
 export { DEFAULT_RELAYS };
@@ -61,6 +61,7 @@ export class PoolNetwork implements NostrNetworkInterface {
   private readonly publishTimeoutMs: number;
   private readonly health?: RelayHealth;
   private readonly onauth?: (draft: EventTemplate) => Promise<VerifiedEvent>;
+  private trustedRelays: Set<string>;
 
   constructor(opts: PoolNetworkOptions = {}) {
     const sign = opts.signAuth;
@@ -73,23 +74,33 @@ export class PoolNetwork implements NostrNetworkInterface {
         ...(opts.websocketImplementation ? { websocketImplementation: opts.websocketImplementation } : {}),
       });
     this.fallbackRelays = opts.fallbackRelays ?? DEFAULT_RELAYS;
+    this.trustedRelays = new Set(this.fallbackRelays.map(relayKey));
     this.requestTimeoutMs = opts.requestTimeoutMs ?? 6000;
     this.publishTimeoutMs = opts.publishTimeoutMs ?? 8000;
     this.health = opts.health;
   }
 
+  /** Only auto-sign NIP-42 challenges for relays the user explicitly configured. */
+  private authFor(url: string): ((draft: EventTemplate) => Promise<VerifiedEvent>) | undefined {
+    return this.onauth && this.trustedRelays.has(relayKey(url)) ? this.onauth : undefined;
+  }
+
   /** Changes which relays are used when a caller doesn't name any (the Connection settings). */
   setFallbackRelays(relays: string[]): void {
-    if (relays.length) this.fallbackRelays = [...relays];
+    if (relays.length) {
+      this.fallbackRelays = [...relays];
+      this.trustedRelays = new Set(relays.map(relayKey));
+    }
   }
 
   async publish(relays: string[], event: NostrEvent): Promise<Record<string, PublishResponse>> {
     const targets = relays.length ? relays : this.fallbackRelays;
     const started = Date.now();
-    // With onauth, a relay that refuses with "auth-required" is signed in to and asked again.
-    const params = { maxWait: this.publishTimeoutMs, ...(this.onauth ? { onauth: this.onauth } : {}) };
-    const attempts = targets.map((url) =>
-      this.pool.publish([url], event, params)[0]!.then(
+    // With onauth, a trusted relay that refuses with "auth-required" is signed in to and asked again.
+    const attempts = targets.map((url) => {
+      const auth = this.authFor(url);
+      const params = { maxWait: this.publishTimeoutMs, ...(auth ? { onauth: auth } : {}) };
+      return this.pool.publish([url], event, params)[0]!.then(
         (value) => {
           this.health?.record(url, true, Date.now() - started);
           return value;
@@ -98,8 +109,8 @@ export class PoolNetwork implements NostrNetworkInterface {
           this.health?.record(url, false, Date.now() - started);
           throw reason;
         },
-      ),
-    );
+      );
+    });
     const settled = await Promise.allSettled(attempts);
     const out: Record<string, PublishResponse> = {};
     settled.forEach((r, i) => {
@@ -176,9 +187,10 @@ export class PoolNetwork implements NostrNetworkInterface {
         });
       });
     const first = await once();
-    if (!first.refused?.startsWith(AUTH_REQUIRED) || !this.onauth) return first;
+    const auth = this.authFor(url);
+    if (!first.refused?.startsWith(AUTH_REQUIRED) || !auth) return first;
     try {
-      await relay.auth(this.onauth);
+      await relay.auth(auth);
     } catch {
       return first;
     }
@@ -218,11 +230,12 @@ export class PoolNetwork implements NostrNetworkInterface {
       }
       const open = (retry: boolean) => {
         if (stopped) return;
+        const auth = this.authFor(url);
         current = relay.subscribe([filter], {
           onevent,
           onclose: (reason) => {
-            if (stopped || retry || !this.onauth || !reason.startsWith(AUTH_REQUIRED)) return;
-            relay.auth(this.onauth).then(
+            if (stopped || retry || !auth || !reason.startsWith(AUTH_REQUIRED)) return;
+            relay.auth(auth).then(
               () => open(true),
               () => undefined,
             );

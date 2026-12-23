@@ -11,6 +11,13 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     svelte(),
+    {
+      name: 'dev-csp-ws',
+      transformIndexHtml: (html) =>
+        mode === 'development'
+          ? html.replace("connect-src 'self' wss:;", "connect-src 'self' wss: ws://localhost:* ws://127.0.0.1:*;")
+          : html,
+    },
     VitePWA({
       // Register the offline service worker from the page itself, and pick up new versions on
       // the next open without asking. (It was previously left unregistered, so the installed

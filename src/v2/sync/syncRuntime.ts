@@ -270,6 +270,7 @@ async function start(): Promise<MarmotSync | null> {
 export function stopSync(): void {
   if (timer) clearTimeout(timer);
   timer = null;
+  network?.close();
   network = null;
   failedRounds = 0;
   backupRunner?.stop();

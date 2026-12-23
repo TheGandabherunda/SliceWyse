@@ -21,7 +21,7 @@ import {
   type MarmotGroup,
   type NostrNetworkInterface,
 } from '@internet-privacy/marmot-ts';
-import { nip44, type Event as NostrEvent } from 'nostr-tools';
+import { nip44, verifyEvent, type Event as NostrEvent } from 'nostr-tools';
 import { bytesToHex, hexToBytes, randomBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { z } from 'zod';
@@ -376,9 +376,17 @@ export class MarmotSync {
     return ((await this.opts.state.getItem(REJOIN_KEYS_KEY)) as Record<string, string[]> | null) ?? {};
   }
 
+  private isStrongRejoinKey(keyHex: string): boolean {
+    if (!/^[0-9a-f]{64}$/.test(keyHex)) return false;
+    // Reject trivial low-entropy keys (e.g. all zeros or single repeated byte) that could win sort order.
+    if (/^(..)\1{31}$/.test(keyHex)) return false;
+    return new Set(keyHex).size >= 4;
+  }
+
   private async rememberRejoinKey(groupId: string, keyHex: string): Promise<void> {
+    if (!this.isStrongRejoinKey(keyHex)) return;
     const all = await this.rejoinKeys();
-    const list = all[groupId] ?? [];
+    const list = (all[groupId] ?? []).filter((k) => this.isStrongRejoinKey(k));
     if (list.includes(keyHex)) return;
     all[groupId] = [...list, keyHex].sort();
     await this.opts.state.setItem(REJOIN_KEYS_KEY, all);
@@ -1042,6 +1050,9 @@ export class MarmotSync {
 
   private async readJoinRequest(req: NostrEvent, invite: KnownInvite) {
     try {
+      if (req.kind !== JOIN_REQUEST_KIND || !verifyEvent(req)) return null;
+      // Reject timestamps far in the future so a forged or replayed shell cannot win deduplication.
+      if (req.created_at * 1000 > this.now() + 10 * 60 * 1000) return null;
       const body = JoinRequestSchema.parse(JSON.parse(nip44.v2.decrypt(req.content, hexToBytes(invite.keyHex))));
       // The key package must belong to the person who signed the request.
       if (body.keyPackage.pubkey !== req.pubkey) return null;

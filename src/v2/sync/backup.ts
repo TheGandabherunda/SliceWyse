@@ -12,7 +12,7 @@
  *   can't tell which part belongs to which group or link them across backups.
  * Saving again replaces each event, so the backup never grows old copies.
  */
-import { gzipSync, gunzipSync, strToU8, strFromU8 } from 'fflate';
+import { gzipSync, Gunzip, strToU8, strFromU8 } from 'fflate';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, randomBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { verifyEvent, type Event as NostrEvent, type EventTemplate } from 'nostr-tools';
@@ -99,6 +99,27 @@ function toBase64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+/** Maximum decompressed size allowed for a single group backup (defense against zip bombs). */
+const MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024;
+
+function gunzipBounded(compressed: Uint8Array, maxBytes: number = MAX_DECOMPRESSED_BYTES): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const stream = new Gunzip((chunk) => {
+    total += chunk.length;
+    if (total > maxBytes) throw new Error('backup too large');
+    chunks.push(chunk);
+  });
+  stream.push(compressed, true);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
+  return out;
+}
+
 function fromBase64(text: string): Uint8Array {
   const bin = atob(text);
   const out = new Uint8Array(bin.length);
@@ -251,7 +272,9 @@ export async function restoreBackup(
         if (!e) throw new Error('missing part');
         packed += await opts.signer.nip44.decrypt(opts.pubkey, e.content);
       }
-      const parsed = GroupBackupSchema.parse(JSON.parse(strFromU8(gunzipSync(fromBase64(packed)))));
+      const body = strFromU8(gunzipBounded(fromBase64(packed)));
+      if (bytesToHex(sha256(utf8ToBytes(body))) !== entry.hash) throw new Error('hash mismatch');
+      const parsed = GroupBackupSchema.parse(JSON.parse(body));
       const snapshot = parsed.snapshot;
       if (snapshot.groupId !== entry.groupId) throw new Error('wrong group');
       // Restoring is like receiving a full copy from the group: the same safe merge rules.

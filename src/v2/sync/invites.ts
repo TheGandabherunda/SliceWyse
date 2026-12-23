@@ -17,6 +17,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, randomBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { finalizeEvent, getPublicKey, nip44, verifyEvent, type Event as NostrEvent } from 'nostr-tools';
 import { z } from 'zod';
+import { normalizeRelayUrl } from './relays';
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -73,9 +74,11 @@ export function inviteFragment(data: InviteLinkData): string {
   return `#/join/${toBase64Url(JSON.stringify(compact))}`;
 }
 
-/** Secure relays only, plus a relay running on this computer (for development and self-hosting). */
+/** Secure relays only (validated via normalizeRelayUrl), plus localhost in dev/tests. */
 function isAllowedRelay(url: string): boolean {
-  return /^wss:\/\/[^\s]+$/.test(url) || /^ws:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?\/?$/.test(url);
+  if (normalizeRelayUrl(url).ok && /^wss:\/\//i.test(url)) return true;
+  const allowLocal = typeof import.meta !== 'undefined' && (import.meta.env?.DEV || import.meta.env?.MODE === 'test');
+  return allowLocal && /^ws:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?\/?$/.test(url);
 }
 
 /**

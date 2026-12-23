@@ -73,7 +73,7 @@ export function csvRows(data: GroupData[], me: string): string[][] {
  */
 function cell(value: string, isNumber: boolean): string {
   let v = value;
-  if (!isNumber && /^[=+\-@\t\r]/.test(v)) v = `'${v}`;
+  if (!isNumber && /^[\s]*[=+\-@\t\r\n]/.test(v)) v = `'${v}`;
   return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
