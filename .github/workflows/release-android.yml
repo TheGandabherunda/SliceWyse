@@ -89,8 +89,6 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_SLICEWYSE }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_SLICEWYSE }}
           ANDROID_KEY_ALIAS: slicewyse
-          # Android only installs an update with a higher number; the run number only goes up.
-          VERSION_CODE: ${{ github.run_number }}
         run: |
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release-key"
           trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
@@ -111,6 +109,15 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk"
           "$tools/aapt" dump badging "$apk" | grep -E "^package:"
           "$tools/aapt" dump badging "$apk" | grep -q "versionName='$VERSION'"
+          expected_code=$(node -e "
+            const v = process.env.VERSION;
+            const m = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/.exec(v);
+            if (!m) process.exit(1);
+            const [, maj, min, pat, pre, num] = m;
+            const stage = !pre ? 99 : pre === 'alpha' ? +num : pre === 'beta' ? 20 + +num : 50 + +num;
+            console.log(+maj * 1000000 + +min * 10000 + +pat * 100 + stage);
+          ")
+          "$tools/aapt" dump badging "$apk" | grep -q "versionCode='$expected_code'"
           mkdir -p out
           cp "$apk" "out/SliceWyse-$VERSION.apk"
           (cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
