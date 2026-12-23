@@ -1,41 +1,5 @@
 apply plugin: 'com.android.application'
 
-import groovy.json.JsonSlurper
-
-// One version everywhere: derived deterministically from package.json so F-Droid, local builds,
-// and CI all produce identical APK version metadata for a given tag:
-//   major * 1_000_000 + minor * 10_000 + patch * 100 + stageOffset
-//   alpha.N -> N (1..19), beta.N -> 20 + N (1..29), rc.N -> 50 + N (1..48), stable -> 99.
-// Example: 0.9.0-beta.1 -> 90021, 0.9.0 -> 90099, 1.0.0 -> 1000099.
-def appVersion = new JsonSlurper().parse(file('../../package.json')).version as String
-def computeVersionCode = { String ver ->
-    def m = (ver =~ /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/)
-    if (!m.matches()) {
-        throw new GradleException("Unsupported version format in package.json: ${ver}")
-    }
-    int major = m.group(1) as Integer
-    int minor = m.group(2) as Integer
-    int patch = m.group(3) as Integer
-    def preType = m.group(4)
-    int preNum = m.group(5) ? (m.group(5) as Integer) : 0
-    int stage = 99
-    if (preType == 'alpha') {
-        if (preNum < 1 || preNum > 19) throw new GradleException("alpha number out of range (1..19): ${ver}")
-        stage = preNum
-    } else if (preType == 'beta') {
-        if (preNum < 1 || preNum > 29) throw new GradleException("beta number out of range (1..29): ${ver}")
-        stage = 20 + preNum
-    } else if (preType == 'rc') {
-        if (preNum < 1 || preNum > 48) throw new GradleException("rc number out of range (1..48): ${ver}")
-        stage = 50 + preNum
-    }
-    if (minor > 99 || patch > 99) {
-        throw new GradleException("minor/patch must be <= 99 for versionCode mapping: ${ver}")
-    }
-    return major * 1000000 + minor * 10000 + patch * 100 + stage
-}
-def appVersionCode = computeVersionCode(appVersion)
-
 // Release signing, used only when the release workflow provides the key (from GitHub secrets).
 // Local builds stay unsigned/debug; the key never lives in this repository.
 def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
@@ -47,8 +11,10 @@ android {
         applicationId "org.gandabherunda.slicewyse"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode appVersionCode
-        versionName appVersion
+        // Keep static literals here so F-Droid's checkupdates parses versions automatically.
+        // release-android.yml verifies versionName matches package.json and the pushed git tag.
+        versionCode 90199
+        versionName "0.9.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
