@@ -1,43 +1,49 @@
 <div align="center">
 
-<img src="public/logo.svg" alt="" width="72" height="72" />
+<img src="public/logo.svg" alt="SliceWyse logo" width="80" height="80" />
 
 # SliceWyse
 
 **Split expenses with friends — privately, with no account and no server.**
 
-[Open the app](https://gandabherunda.dpdns.org/SliceWyse/) · [How it works](docs/HOW-IT-WORKS.md) · [Privacy](public/privacy.html) · [Report a bug](https://github.com/TheGandabherunda/SliceWyse/issues)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0--or--later-c4623f.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/TheGandabherunda/SliceWyse?include_prereleases&color=2f6f68)](https://github.com/TheGandabherunda/SliceWyse/releases)
+[![Platform](https://img.shields.io/badge/platform-Web%20PWA%20%7C%20Android%207%2B-4f463d.svg)](#install)
+
+[Open the app](https://gandabherunda.dpdns.org/SliceWyse/) · [Download APK](https://github.com/TheGandabherunda/SliceWyse/releases) · [How it works](docs/HOW-IT-WORKS.md) · [Privacy](public/privacy.html) · [Security](SECURITY.md)
 
 </div>
 
 ---
 
-SliceWyse is a free, open-source app for sharing costs with friends, flatmates and travel groups. It keeps track of who paid, who owes whom and how to settle up, like Splitwise, but your data never passes through a company's servers. Groups sync directly between members' devices over [Nostr](https://nostr.com), and every group is end-to-end encrypted with [MLS](https://www.rfc-editor.org/rfc/rfc9420).
+SliceWyse is a free, open-source app for sharing costs with friends, flatmates, and travel groups. Track who paid, who owes whom, and how to settle up — like Splitwise, without sending your data through a company's servers. Groups sync directly between members' devices over [Nostr](https://nostr.com), and every group is end-to-end encrypted with [MLS](https://www.rfc-editor.org/rfc/rfc9420).
 
 ## Features
 
-- **Groups for anything:** trips, flats, dinners or regular expenses. Invite people with a link or QR code; they can join even while you're offline.
-- **Flexible splits:** split equally, by exact amounts, percentages or shares, or adjust one person's part. Record expenses paid by more than one person.
-- **Clear balances:** see what you owe and are owed in each group and with each friend. Tap any expense for the full breakdown.
-- **Settle up quickly:** record full or partial payments, pay through UPI in one tap, or share a payment link.
-- **Multiple currencies:** each currency is tracked separately, so balances are never mixed.
-- **Works offline:** add expenses anywhere; changes sync when you're back online.
-- **Your identity, your choice:** start in seconds with no email or phone number, or sign in with an existing Nostr key, a browser extension (NIP-07) or a remote signer such as Amber or nsec.app (NIP-46).
-- **Encrypted backups:** move to a new device with a password-protected backup.
-- **Light and dark themes**, in terracotta or teal.
+| | |
+|---|---|
+| **Groups & offline invites** | Create groups for trips, flats, dinners, or regular bills. Share short invite links or QR codes — friends can join even while you're offline. |
+| **Flexible splits** | Split equally, by exact amounts, percentages, or shares, or adjust one person's part. Record expenses paid by multiple people. |
+| **Clear balances & stats** | See simplified settlements and per-group or per-friend totals, plus spending stats and activity history. |
+| **Fast settle-up** | Record full or partial payments, open one-tap UPI deep links, or share custom HTTPS payment links. |
+| **Multiple currencies** | Every currency is tracked separately so balances are never mixed. |
+| **Offline-first** | Add expenses anywhere; changes queue in an outbox and sync when you're back online. |
+| **Your identity, your choice** | Start instantly with a local Nostr key (no email or phone), import an `nsec`, or connect a NIP-07 extension or NIP-46 remote signer (e.g. Amber, nsec.app). |
+| **Private profiles & backups** | Pick a display name and avatar shared only inside encrypted groups. Back up your key with NIP-49 (`ncryptsec`); groups sync as encrypted relay backups and export to CSV or JSON. |
+| **Themes** | Light, dark, and pitch-black modes in terracotta or teal. |
 
 ## Install
 
-SliceWyse is a progressive web app: install it from your browser, with no app store needed.
+Use SliceWyse as a native **Android APK** or install the **Progressive Web App** directly from your browser.
 
-| Platform | Steps |
+| Platform | How to install |
 |---|---|
-| **Android** (APK) | Download the latest signed APK from [GitHub Releases](https://github.com/TheGandabherunda/SliceWyse/releases) and verify it against `SHA256SUMS.txt`. |
-| **Android** (Chrome PWA) | Open the app and tap **Install app** on the home screen, or use **⋮ → Add to Home screen**. |
-| **iPhone / iPad** (Safari) | Open the app, tap **Share**, then **Add to Home Screen**. |
+| **Android** (APK, 7.0+) | Download the latest signed APK from [GitHub Releases](https://github.com/TheGandabherunda/SliceWyse/releases) (also works with [Obtainium](https://obtainium.imranr.dev/)). Verify the download with `SHA256SUMS.txt` and inspect dependencies in `sbom.cdx.json`. |
+| **Android** (Chrome PWA) | Open the [web app](https://gandabherunda.dpdns.org/SliceWyse/) and tap **Install app** on the home screen, or use **⋮ → Add to Home screen**. |
+| **iPhone / iPad** (Safari) | Open the [web app](https://gandabherunda.dpdns.org/SliceWyse/), tap **Share**, then **Add to Home Screen**. |
 | **Desktop** (Chrome, Edge) | Click the install icon in the address bar. |
 
-Once installed, SliceWyse opens full-screen, works offline and updates itself automatically.
+The PWA opens full-screen, works offline, and updates automatically.
 
 ## How it works
 
@@ -45,24 +51,33 @@ Once installed, SliceWyse opens full-screen, works offline and updates itself au
   Your device                 Nostr relays                  Friend's device
  ┌────────────┐   encrypted   ┌────────────┐   encrypted    ┌────────────┐
  │ SliceWyse  │ ────────────▶ │  nos.lol,  │ ─────────────▶ │ SliceWyse  │
- │ (encrypts) │ ◀──────────── │  primal, … │ ◀───────────── │ (decrypts) │
+ │ (MLS/NIP)  │ ◀──────────── │  primal, … │ ◀───────────── │ (MLS/NIP)  │
  └────────────┘               └────────────┘                └────────────┘
 ```
 
-- **No backend.** The app is a set of static files. Everything runs on your device, and your data is stored there.
-- **Relays only relay.** Devices exchange messages through public Nostr relays run by independent operators. By default these are `nos.lol`, `relay.primal.net`, `offchain.pub`, `nostr.mom` and `relay.snort.social`.
-- **End-to-end encrypted groups.** Each group is an MLS group, built on the [Marmot](https://github.com/marmot-protocol/marmot) protocol for Nostr. Only members can read a group's expenses, names and payment details.
-- **Invites that don't need you online.** The invite secret stays in the part of the link browsers never send to a server. Any member who's online can admit the person you invited.
+- **No backend.** The app is static files (or a self-contained Android APK). Everything runs and persists locally on your device.
+- **Relays only relay.** Devices exchange messages via independent public Nostr relays (`nos.lol`, `relay.primal.net`, `offchain.pub`, `nostr.mom`, and `relay.snort.social` by default — configurable in **Settings → Connection**).
+- **End-to-end encrypted groups.** Each group is an MLS group using the [Marmot](https://github.com/marmot-protocol/marmot) protocol. Only members can read expenses, names, avatars, and payment details.
+- **Invites that work offline.** Short invite links (`#/j/1…`) keep the secret in the URL fragment (never sent to a server) and publish encrypted details signed by a one-time key. Any online member can admit a newcomer. Legacy `#/join/…` links remain supported.
+- **Automatic encrypted backups.** Your groups are backed up to relays encrypted to your own account key (verified with SHA-256 on restore), so solo groups rebuild and shared groups reconnect via rejoin keys on a new device.
 
-The full design (group events, what relays can see, invites and local storage) is described in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+For protocol details, event schemas, and local storage layout, see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
-## Privacy
+## Privacy & Security
 
-SliceWyse collects nothing. There are no accounts, analytics, ads or trackers, and fonts are bundled with the app rather than loaded from a third party. Relays see only encrypted messages, an anonymous public key and timing. See the [privacy policy](public/privacy.html) for details.
+- **Zero collection:** no accounts, analytics, ads, trackers, or third-party font CDNs (Fraunces and Inter are bundled locally).
+- **Web hardening:** strict Content-Security-Policy (`script-src 'self'`, no `'unsafe-eval'`), `no-referrer`, and CSV formula neutralization on exports.
+- **Android hardening:** `android:allowBackup="false"` with explicit cloud/device-transfer exclusions, scoped `FileProvider` cache with startup cleanup, R8 release minification, and zero Google Play Services / Firebase dependencies.
+- **Protocol hardening:** signature and timestamp checks on join requests, NIP-42 relay auto-auth restricted to user-configured relays, cross-group snapshot isolation, and bounded NIP-49 scrypt parameters.
+- **What relays see:** your public key (or one-time invite key), message timing and approximate size, group routing tags, and your IP address — never plaintext contents.
+
+See the [privacy policy](public/privacy.html), [SECURITY.md](SECURITY.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Development
 
-**Requirements:** Node.js 20 or later.
+**Requirements:**
+- **Node.js 22.18+** (for web dev, linting, tests, and builds)
+- **JDK 21** + **Android SDK (API 36)** (only for native Android Gradle builds)
 
 ```bash
 git clone https://github.com/TheGandabherunda/SliceWyse.git
@@ -73,54 +88,62 @@ npm run dev
 
 | Command | Description |
 |---|---|
-| `npm run dev` | Start the development server with hot reload |
-| `npm run build` | Build for production into `dist/`, including the offline service worker |
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run build` | Build production web assets into `dist/` with offline service worker |
+| `npm run build:android` | Build Android-mode bundle and run `cap sync android` |
 | `npm run preview` | Serve the production build locally |
 | `npm run check` | Type-check Svelte and TypeScript |
-| `npm run test` | Run unit and integration tests (Vitest); they never use the network |
+| `npm run test` | Run unit, integration, and property tests (Vitest, offline) |
 | `npm run lint` | Lint with ESLint |
 | `npm run format` | Check formatting with Prettier |
+| `npm run check:all` | Run typecheck, lint, Vitest, Playwright, web-build check, and build |
 
-End-to-end tests use Playwright (`npx playwright test`). Tests against a live public relay are opt-in:
+End-to-end tests use Playwright (`npx playwright test`). Live public-relay integration tests are opt-in:
 
 ```bash
-RUN_RELAY_TESTS=1 RELAYS=wss://nos.lol npx vitest run tests/integration/v2-invite-real-relay.test.ts
+RUN_RELAY_TESTS=1 RELAYS=wss://nos.lol npx vitest run tests/integration/v2-invite-real-relay.test.ts tests/integration/v2-real-relay.test.ts
 ```
 
-During development, add `?demo` to the URL to load sample groups, or `?theme=dark` to preview the dark theme.
+During development (`npm run dev`), URL query flags `?demo`, `?theme=dark|black|light`, `?palette=teal|terracotta`, and `?relay=ws://localhost:7777` are available (disabled in production builds).
 
 ### Project structure
 
 ```text
 src/
-├── main.ts              App entry point
+├── main.ts              App entry point (imports cspConfig.ts first)
+├── cspConfig.ts         Enables Zod jitless mode for strict CSP compliance
+├── native-android.ts    Android-only hooks (Back gesture, Share, SaveFile, cache cleanup)
 ├── v2/
-│   ├── ui/              Screens and components
-│   ├── sync/            Encrypted group sync (Marmot/MLS), relays and invites
-│   ├── theme/           Design tokens: colour, type and spacing
+│   ├── ui/              Screens, components, and avatars
+│   ├── sync/            Marmot/MLS sync, relays, invites, and encrypted backups
+│   ├── theme/           Design tokens: color, type, and spacing
 │   ├── signin.ts        Sign-in: local key, NIP-07, NIP-46
-│   └── profile.ts       Name, payment details and backups
-├── domain/              Expenses, groups, settlements and split calculations
-└── infrastructure/      Local database and identity
-tests/                   Unit, integration, property-based and end-to-end tests
-docs/                    Design documentation
+│   ├── profile.ts       Name, payment details, and NIP-49 key backup
+│   └── export.ts        CSV and JSON exports
+├── domain/              Entities, event schemas, debt simplification, split math
+└── infrastructure/      Dexie/IndexedDB database and identity service
+android/                 Capacitor 8 Android project (SaveFilePlugin, API 36, R8)
+fastlane/                Android store metadata and changelog (en-US)
+tests/                   Unit, integration, property-based, and Playwright E2E tests
+docs/                    Protocol and design documentation
 ```
 
 ### Built with
 
-[Svelte 5](https://svelte.dev) · [TypeScript](https://www.typescriptlang.org) · [Vite](https://vite.dev) and [vite-plugin-pwa](https://vite-pwa-org.netlify.app) · [marmot-ts](https://github.com/marmot-protocol/marmot-ts) · [nostr-tools](https://github.com/nbd-wtf/nostr-tools) · [Dexie](https://dexie.org) · [Zod](https://zod.dev) · [Fraunces](https://fonts.google.com/specimen/Fraunces) and [Inter](https://rsms.me/inter/) (SIL Open Font License) · [Vitest](https://vitest.dev) and [Playwright](https://playwright.dev)
+[Svelte 5](https://svelte.dev) · [TypeScript](https://www.typescriptlang.org) · [Vite](https://vite.dev) & [vite-plugin-pwa](https://vite-pwa-org.netlify.app) · [Capacitor 8](https://capacitorjs.com) · [marmot-ts](https://github.com/marmot-protocol/marmot-ts) · [nostr-tools](https://github.com/nbd-wtf/nostr-tools) · [Dexie](https://dexie.org) · [Zod](https://zod.dev) · [fflate](https://github.com/101arrowz/fflate) · [Fraunces](https://fonts.google.com/specimen/Fraunces) & [Inter](https://rsms.me/inter/) (OFL-1.1) · [Vitest](https://vitest.dev) & [Playwright](https://playwright.dev)
 
-### Deployment
+### CI & Releases
 
-Every push to `main` is type-checked, tested and built by GitHub Actions, then published to GitHub Pages.
+- **Web (`deploy.yml`):** Every push to `main` runs `npm ci`, `npm audit --omit=dev`, typecheck, lint, tests, and publishes `dist/` to GitHub Pages.
+- **Android (`release-android.yml`):** Pushing a `v*` tag matching `package.json` builds, R8-minifies, and signs the APK using a deterministic `versionCode`, then publishes it with `SHA256SUMS.txt` and a CycloneDX SBOM (`sbom.cdx.json`). All GitHub Actions are pinned to commit SHAs.
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. To report a security issue, follow [SECURITY.md](SECURITY.md) rather than opening a public issue.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request. To report a security issue, follow [SECURITY.md](SECURITY.md) rather than opening a public issue.
 
 ## License
 
-SliceWyse is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later).
+SliceWyse is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). Third-party licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

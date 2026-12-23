@@ -1,0 +1,19 @@
+SliceWyse is a free, open-source app for sharing costs with friends, flatmates, and travel groups. Track who paid, who owes whom, and how to settle up without passing your data through a company's servers.
+
+Groups sync directly between members' devices over Nostr using public relays you choose, and every group is end-to-end encrypted with MLS (Messaging Layer Security) via the Marmot protocol.
+
+Features:
+- Groups for trips, flats, dinners, or regular shared expenses
+- Invite links and QR codes that work even when the inviter is offline
+- Flexible splits: equal, exact amounts, percentages, shares, or adjustments, plus multi-payer expenses
+- Clear per-group and per-friend balances with simplified debt settlements
+- Full or partial payments, one-tap UPI payment links, or custom HTTPS payment links
+- Multiple currencies tracked separately so balances are never mixed
+- Offline-first: record expenses anywhere and sync when reconnected
+- Identity options: create a local Nostr key with no email or phone number, import a key, or connect a NIP-46 remote signer (such as Amber)
+- Password-protected key backups (NIP-49) and encrypted relay group backups
+- Export data as CSV or JSON
+- Light, dark, and pitch-black themes in terracotta or teal
+
+Privacy:
+No accounts, no analytics, no ads, no trackers, and no proprietary SDKs. Only group members can read expenses, group names, and payment details. Relays are independent and user-configurable in Settings.
